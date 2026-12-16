@@ -1,0 +1,138 @@
+@startuml
+title YouLogiX • Classes et responsabilités
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam classBackgroundColor #F1F8FC
+skinparam classBorderColor #25526D
+skinparam classHeaderBackgroundColor #D5EBFA
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #335E75
+hide empty members
+package "API FastAPI" {
+  class ParcelRouter <<module>> {
+    +create(body, actor)
+    +assign(id, body, actor)
+    +change_status(id, body, actor)
+    +track(id, actor)
+  }
+  class ParcelMapper <<module>> {
+    +to_read(parcel)
+    +to_tracking(parcel, events)
+  }
+  class ActorContext {
+    +role
+    +profile_id
+  }
+  class StatusChange <<Pydantic>> {
+    +status: ParcelStatus
+  }
+}
+package "Règles et transactions" {
+  class ParcelService #DDF5ED {
+    +create(actor, data)
+    +assign(actor, id, driver_id)
+    +change_status(actor, id, target)
+    +track(actor, id)
+    +archive(actor, id)
+  }
+  class TransitionPolicy {
+    +check(actor, parcel, target)
+  }
+  class NotificationService {
+    +list_for(actor, unread)
+    +mark_read(actor, id)
+  }
+  class TrackingService {
+    +history(actor, id)
+  }
+}
+package "Persistance SQLAlchemy 2" {
+  class ParcelRepository {
+    +lock_by_id(id)
+    +add(parcel)
+    +list_visible(criteria)
+  }
+  class HistoryRepository {
+    +append(event)
+    +list_for(parcel_id)
+  }
+  class NotificationRepository {
+    +add(notification)
+    +list_for(sender_id, unread)
+    +mark_once(sender_id, id)
+  }
+  class Session {
+    +begin()
+    +flush()
+  }
+}
+ParcelRouter --> ParcelService
+ParcelRouter ..> StatusChange
+ParcelRouter ..> ActorContext
+ParcelService ..> ParcelMapper
+ParcelService --> TransitionPolicy
+ParcelService --> ParcelRepository
+ParcelService --> HistoryRepository
+ParcelService --> NotificationRepository
+NotificationService --> NotificationRepository
+TrackingService --> HistoryRepository
+ParcelRepository --> Session
+HistoryRepository --> Session
+NotificationRepository --> Session
+note bottom of Session
+  Une session par requête logistique.
+  La transaction appartient au service.
+end note
+@enduml
+
+@startuml
+title YouLogiX • Objets métier et support
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam classBackgroundColor #F1F8FC
+skinparam classBorderColor #25526D
+skinparam classHeaderBackgroundColor #D5EBFA
+skinparam classAttributeIconSize 0
+hide empty members
+class Sender
+class Recipient
+class Zone
+class Driver
+class Parcel #DDF5ED {
+  +id: int
+  +weight_kg: Decimal
+  +status: ParcelStatus
+  +priority: Priority
+  +archived_at: datetime?
+}
+class StatusHistory {
+  +old_status: ParcelStatus?
+  +new_status: ParcelStatus
+  +changed_at: datetime
+}
+class Notification {
+  +message: str
+  +read_at: datetime?
+}
+Zone "1" -- "0..*" Driver
+Sender "1" -- "0..*" Parcel
+Recipient "1" -- "0..*" Parcel
+Zone "1" -- "0..*" Parcel
+Driver "0..1" -- "0..*" Parcel
+Parcel "1" *-- "1..*" StatusHistory
+Driver "0..1" -- "0..*" StatusHistory
+StatusHistory "1" -- "0..1" Notification
+package "Support sans accès aux colis" {
+  class ChatRouter <<module>>
+  class ChatService {
+    +answer(actor, question)
+  }
+  interface LlmClient {
+    +complete(question): str
+  }
+  class HttpxLlmClient
+  ChatRouter --> ChatService
+  ChatService --> LlmClient
+  HttpxLlmClient ..|> LlmClient
+}
+@enduml

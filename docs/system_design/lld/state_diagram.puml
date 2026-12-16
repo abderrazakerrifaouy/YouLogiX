@@ -1,0 +1,33 @@
+@startuml
+title YouLogiX • Cycle nominal d’un colis
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+skinparam stateBackgroundColor #EFF7FC
+skinparam stateBorderColor #215A7B
+skinparam ArrowColor #185577
+state "Créé" as C
+state "Collecté" as K
+state "En stock" as S
+state "En transit" as T
+state "Livré" as L #DFF5E8
+[*] --> C : création + premier historique
+C --> K : collecte par le livreur affecté
+K --> S : entrée au dépôt
+S --> T : départ du dépôt
+T --> L : remise au destinataire
+L --> [*]
+note right of C
+  L’affectation ne change pas le statut.
+  L’archivage est un attribut distinct,
+  réservé au colis créé sans livreur.
+end note
+note right of S
+  À chaque changement effectif,
+  enregistrer le statut, l’historique et
+  une notification interne ensemble.
+end note
+legend bottom
+  Hypothèse BR-21 • Aucun saut ni retour.
+  Même statut demandé par le livreur autorisé = aucun nouvel événement.
+endlegend
+@enduml

@@ -1,0 +1,73 @@
+@startuml
+ title YouLogiX - Architecture globale (HLD)
+ top to bottom direction
+ skinparam componentStyle rectangle
+ skinparam shadowing false
+ actor "Gestionnaire" as Manager
+ actor "Expediteur" as Sender
+ actor "Livreur" as Driver
+ actor "Destinataire" as Recipient
+ component "Client REST / Swagger" as Client
+ Manager --> Client
+ Sender --> Client
+ Driver --> Client
+ Recipient --> Client
+ package "YouLogiX - FastAPI (monolithe modulaire)" {
+   component "API REST / Routers" as API
+   component "Core : configuration, Depends,\nexceptions, logs, pagination" as Core
+   component "Auth / droits\n(proposition)" as Auth
+   package "Modules metier" {
+     component "Expediteurs" as Senders
+     component "Destinataires" as Recipients
+     component "Livreurs" as Drivers
+     component "Zones" as Zones
+     component "Colis / suivi" as Parcels
+     component "Historique" as Tracking
+     component "Notifications" as Notifications
+   }
+   component "Persistance SQLAlchemy 2\nSession / transaction partagee" as ORM
+   component "Chatbot : service" as Chatbot
+   component "Client HTTPX" as HTTPX
+   API --> Auth : controle propose
+   API ..> Core
+   API --> Senders
+   API --> Recipients
+   API --> Drivers
+   API --> Zones
+   API --> Parcels
+   API --> Tracking : consultation
+   API --> Notifications : consultation / lecture
+   API --> Chatbot
+   Parcels ..> Senders : references
+   Parcels ..> Recipients : references
+   Parcels ..> Drivers : affectation
+   Parcels ..> Zones : references
+   Drivers ..> Zones
+   Parcels --> Tracking : historique
+   Parcels --> Notifications : changement de statut
+   Senders --> ORM
+   Recipients --> ORM
+   Drivers --> ORM
+   Zones --> ORM
+   Parcels --> ORM
+   Tracking --> ORM
+   Notifications --> ORM
+   Chatbot --> HTTPX
+   note right of ORM
+     Colis + historique + notification :
+     une transaction lors d'une transition.
+     Mapper explicite ORM vers Pydantic.
+   end note
+ }
+ database "PostgreSQL" as DB
+ component "Alembic (migrations)" as Migration
+ cloud "API REST du LLM deja deploye" as LLM
+ Client --> API : HTTP REST
+ ORM --> DB : SQL
+ Migration --> DB : migrations
+ HTTPX --> LLM : HTTP REST / timeout
+ note right of Chatbot
+   Support general propose.
+   Pas d'acces direct aux colis.
+ end note
+@enduml

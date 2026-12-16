@@ -1,0 +1,176 @@
+@startuml
+title 1 • Création d’une demande ou d’un colis
+autonumber
+skinparam shadowing false
+skinparam sequenceParticipant underline
+actor "Expéditeur ou\ngestionnaire" as U
+boundary "Router" as R
+control "ParcelService" as S
+participant "Repositories" as P
+database "PostgreSQL" as DB
+U -> R : POST /parcels
+R -> S : create(actor, data) après validation
+S -> DB : BEGIN via Session
+S -> P : contrôler les références et les droits
+P -> DB : lecture des profils et de la zone
+opt nouvelles coordonnées autorisées
+  S -> P : créer le destinataire et obtenir son id
+  P -> DB : INSERT recipient
+end
+S -> P : créer le colis et son premier événement
+P -> DB : INSERT parcels puis status_history
+alt erreur de validation métier ou d’écriture
+  S -> DB : ROLLBACK
+  S --> R : exception vers handler global
+  R --> U : erreur sans création partielle
+else succès
+  S -> S : mapper le résultat
+  S -> DB : COMMIT
+  S --> R : ParcelRead
+  R --> U : 201 • created
+end
+@enduml
+
+@startuml
+title 2 • Affectation avant collecte
+autonumber
+skinparam shadowing false
+actor "Gestionnaire" as U
+boundary "Router" as R
+control "ParcelService" as S
+participant "Repositories" as P
+database "PostgreSQL" as DB
+U -> R : PUT /parcels/{id}/assignment
+R -> S : assign(actor, id, driver_id)
+S -> DB : BEGIN
+S -> P : verrouiller le livreur puis le colis
+P -> DB : SELECT ... FOR UPDATE
+S -> S : contrôler rôle, état, archivage et zone
+alt conflit de zone ou d’état
+ S -> DB : ROLLBACK
+ R <-- S : exception métier
+ U <-- R : 409
+else affectation permise
+ opt livreur différent
+  S -> P : enregistrer le livreur courant
+  P -> DB : UPDATE parcels
+ end
+ S -> DB : COMMIT
+ S --> R : colis inchangé ou réaffecté
+ R --> U : 200 • aucun événement de statut
+end
+@enduml
+
+@startuml
+title 3 • Changement de statut et concurrence
+autonumber
+skinparam shadowing false
+actor "Livreur" as U
+boundary "Router" as R
+control "ParcelService" as S
+participant "Repositories" as P
+database "PostgreSQL" as DB
+U -> R : PATCH /parcels/{id}/status
+R -> S : change_status(actor, id, target)
+S -> DB : BEGIN
+S -> P : lock_by_id(id)
+P -> DB : SELECT ... FOR UPDATE
+DB --> P : état courant après attente
+P --> S : colis
+S -> S : contrôler la visibilité puis la transition
+alt colis absent, archivé ou non assigné à cet acteur
+ S -> DB : ROLLBACK
+ R <-- S : introuvable
+ U <-- R : 404
+else même statut
+ S -> DB : COMMIT sans écriture
+ R <-- S : état courant
+ U <-- R : 200
+else saut ou retour
+ S -> DB : ROLLBACK
+ R <-- S : transition interdite
+ U <-- R : 409
+else transition valide
+ S -> P : modifier le statut
+ P -> DB : UPDATE parcels
+ S -> P : ajouter le passage et récupérer son id
+ P -> DB : INSERT status_history
+ S -> P : notifier l’expéditeur
+ P -> DB : INSERT notifications
+ alt erreur à une écriture
+  S -> DB : ROLLBACK de toute la transaction
+  R <-- S : exception traduite
+  U <-- R : erreur contrôlée
+ else succès
+  S -> DB : COMMIT
+  S --> R : ParcelRead
+  R --> U : 200 • nouveau statut
+ end
+end
+@enduml
+
+@startuml
+title 4 • Consultation du suivi et des notifications internes
+autonumber
+skinparam shadowing false
+actor "Client" as C
+boundary "API" as A
+control "Services" as S
+database "PostgreSQL" as D
+C -> A : GET /parcels/{id}/tracking
+A -> S : track(actor, id)
+S -> D : colis visible et étapes ordonnées via repositories
+alt colis non visible
+ S --> A : introuvable
+ A --> C : 404
+else expéditeur ou destinataire lié
+ S --> A : statut et étapes publiques
+ A --> C : 200 • sans profil du livreur
+end
+opt expéditeur uniquement
+ C -> A : GET /notifications?unread=true
+ A -> S : list_for(actor, true)
+ S -> D : filtrer par expéditeur puis paginer
+ A <-- S : liste des non lues
+ C <-- A : 200
+ C -> A : PATCH /notifications/{id}/read
+ A -> S : mark_read(actor, id)
+ S -> D : UPDATE par id et propriétaire, conserver la première date
+ A <-- S : résultat après commit ou absence
+ C <-- A : 200 si visible, sinon 404
+end
+@enduml
+
+@startuml
+title 5 • Assistance par un modèle déjà déployé
+autonumber
+skinparam shadowing false
+actor "Client" as U
+boundary "ChatRouter" as R
+control "ChatService" as S
+participant "HttpxLlmClient" as C
+participant "API du LLM" as L
+U -> R : POST /chatbot
+alt question vide
+ R --> U : 422 sans appel externe
+else question valide
+ R -> S : answer(actor, question)
+ alt suivi individuel ou données sensibles identifiées
+  S --> R : orienter vers le suivi protégé
+  R --> U : 200 • aucune donnée de colis transmise
+ else support général
+  S -> C : complete(question)
+  C -> L : POST JSON avec délai borné
+  alt réponse valide
+   L --> C : texte
+   C --> S : texte contrôlé
+   S --> R : ChatReply
+   R --> U : 200
+  else délai, erreur ou réponse invalide
+   C --> S : exception fournisseur
+   S --> R : handler global
+   R --> U : 504, 503 ou 502
+  end
+ end
+end
+@enduml

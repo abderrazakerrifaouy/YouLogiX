@@ -1,0 +1,93 @@
+@startuml
+title YouLogiX • Modèle relationnel
+hide circle
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam classBackgroundColor #F3F8FD
+skinparam classBorderColor #185577
+skinparam classHeaderBackgroundColor #D5EBFA
+skinparam ArrowColor #375D73
+skinparam nodesep 47
+skinparam ranksep 60
+entity "zones" as Z {
+  * id : bigint <<PK>>
+  --
+  * name : varchar
+  * postal_code : varchar
+}
+entity "drivers" as D {
+  * id : bigint <<PK>>
+  --
+  * zone_id : bigint <<FK>>
+  * last_name : varchar
+  * first_name : varchar
+  * phone : varchar
+  * vehicle : varchar
+}
+entity "senders" as S {
+  * id : bigint <<PK>>
+  --
+  * last_name : varchar
+  * first_name : varchar
+  email : varchar
+  * phone : varchar
+  * address : varchar
+}
+entity "recipients" as R {
+  * id : bigint <<PK>>
+  --
+  * last_name : varchar
+  * first_name : varchar
+  email : varchar
+  * phone : varchar
+  * address : varchar
+}
+entity "parcels" as P #DDF5ED {
+  * id : bigint <<PK>>
+  --
+  * sender_id : bigint <<FK>>
+  * recipient_id : bigint <<FK>>
+  * zone_id : bigint <<FK>>
+  driver_id : bigint <<FK>>
+  * description : varchar
+  * weight_kg : numeric(9,3)
+  * destination_city : varchar
+  * priority : varchar
+  * status : varchar
+  * created_at : timestamptz
+  archived_at : timestamptz
+}
+entity "status_history" as H {
+  * id : bigint <<PK>>
+  --
+  * parcel_id : bigint <<FK>>
+  old_status : varchar
+  * new_status : varchar
+  * changed_at : timestamptz
+  driver_id : bigint <<FK>>
+}
+entity "notifications" as N #FDF2D9 {
+  * id : bigint <<PK>>
+  --
+  * history_id : bigint <<FK, UQ>>
+  * parcel_id : bigint <<FK>>
+  * sender_id : bigint
+  * message : varchar
+  * created_at : timestamptz
+  read_at : timestamptz
+}
+Z ||--o{ D : couvre
+Z ||--o{ P : destination
+D |o--o{ P : affectation
+S ||--o{ P : envoie
+R ||--o{ P : reçoit
+D |o--o{ H : intervient
+P ||--|{ H : retrace
+H ||--o| N : déclenche
+P ||--o{ N : concerne
+legend bottom
+  * Champ obligatoire    PK Clé primaire    FK Clé étrangère    UQ Valeur unique
+  Les deux clés composées de notifications associent le bon colis à son expéditeur
+  et à son événement. Le service garantit au moins un événement par colis.
+endlegend
+@enduml
