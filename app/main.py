@@ -3,7 +3,10 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from app.core.handlers import register_exception_handlers
+
 app = FastAPI(title="YouLogiX", version="1.0.0")
+register_exception_handlers(app)
 
 
 class Health(BaseModel):
