@@ -4,8 +4,11 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.core.handlers import register_exception_handlers
+from app.core.logging import RequestLoggingMiddleware, configure_logging
 
+configure_logging()
 app = FastAPI(title="YouLogiX", version="1.0.0")
+app.add_middleware(RequestLoggingMiddleware)
 register_exception_handlers(app)
 
 

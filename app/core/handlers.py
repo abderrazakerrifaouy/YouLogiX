@@ -1,7 +1,6 @@
 """Translate application and framework exceptions into public API errors."""
 
 from collections.abc import Mapping
-from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -19,6 +18,7 @@ from app.core.errors import (
     NotFoundError,
     UnauthorizedError,
 )
+from app.core.logging import get_request_id
 
 _STATUS_BY_ERROR: dict[type[AppError], int] = {
     NotFoundError: 404,
@@ -48,24 +48,6 @@ _HTTP_ERRORS: dict[int, tuple[str, str]] = {
 _PUBLIC_HEADERS = {"allow", "retry-after", "www-authenticate"}
 
 
-def _request_id(request: Request) -> str:
-    value = getattr(request.state, "request_id", None)
-    if isinstance(value, UUID):
-        return str(value)
-    if (
-        isinstance(value, str)
-        and 1 <= len(value) <= 80
-        and value.isascii()
-        and value.isprintable()
-        and value == value.strip()
-    ):
-        return value
-
-    request_id = str(uuid4())
-    request.state.request_id = request_id
-    return request_id
-
-
 def _error_response(
     request: Request,
     status_code: int,
@@ -73,7 +55,9 @@ def _error_response(
     message: str,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
-    request_id = _request_id(request)
+    request_id = get_request_id(request.state)
+    # Include the public error code in the single HTTP log entry.
+    request.state.error_code = code
     response_headers = {
         name.lower(): value
         for name, value in (headers or {}).items()

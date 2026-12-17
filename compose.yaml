@@ -5,6 +5,7 @@ services:
       dockerfile: docker/api/Dockerfile
     environment:
       DATABASE_URL: "postgresql+psycopg://youlogix:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/youlogix"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
       WATCHFILES_FORCE_POLLING: "true"
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /srv/app
     volumes:
