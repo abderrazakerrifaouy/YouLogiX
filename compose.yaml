@@ -11,6 +11,8 @@ services:
       - ./app:/srv/app:ro
     ports:
       - "127.0.0.1:8000:8000"
+    networks:
+      - youlogix-network
     depends_on:
       db:
         condition: service_healthy
@@ -32,6 +34,8 @@ services:
       interval: 5s
       timeout: 4s
       retries: 15
+    networks:
+      - youlogix-network
   pgadmin:
     image: dpage/pgadmin4:9.10
     environment:
@@ -41,9 +45,29 @@ services:
       - "127.0.0.1:5050:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - youlogix-network
     depends_on:
       db:
         condition: service_healthy
+  llm:
+    image: abderrazak2002errifaouy/ecommerce-support-ai:1.0.0
+    container_name: youlogix-llm
+    restart: unless-stopped
+    networks:
+      - youlogix-network
+    ports:
+      - "127.0.0.1:8001:8000"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
 volumes:
   postgres_data:
   pgadmin_data:
+networks:
+  youlogix-network:
+    driver: bridge
