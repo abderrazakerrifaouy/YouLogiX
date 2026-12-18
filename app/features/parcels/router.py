@@ -29,12 +29,14 @@ Service = Annotated[ParcelService, Depends(get_parcel_service)]
     summary="Lister les colis visibles",
     description=(
         "Le gestionnaire voit tous les colis actifs ou livrés. L’expéditeur voit ses "
-        "envois et le livreur ses affectations. Les filtres se cumulent sur ce périmètre."
+        "envois, le destinataire ses réceptions et le livreur ses affectations. "
+        "Les filtres se cumulent sur ce périmètre."
     ),
 )
 def list_parcels(
     actor: Annotated[
-        ActorContext, Depends(require_roles(Role.MANAGER, Role.SENDER, Role.DRIVER))
+        ActorContext,
+        Depends(require_roles(Role.MANAGER, Role.SENDER, Role.RECIPIENT, Role.DRIVER)),
     ],
     params: Annotated[ParcelParams, Query()],
     service: Service,

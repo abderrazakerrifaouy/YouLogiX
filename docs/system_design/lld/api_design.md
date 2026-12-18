@@ -1,19 +1,24 @@
-# YouLogiX · Contrat REST proposé
+# YouLogiX · Contrat REST
 
 [Guide LLD](LLD.md) · [Contrat OpenAPI 3.0.3](openapi.json) · [Séquences](sequence_diagram.puml)
 
-Le préfixe commun est `/api/v1`. Les corps sont en JSON UTF-8. Une réponse `204` est vide. Le contrat contient **34 opérations sur 18 chemins**. Il permet de préparer la revue et les tests avant de comparer le résultat à `/openapi.json` généré par FastAPI. L’interface Swagger sera servie sur `/docs`.
+Le préfixe commun est `/api/v1`. Les corps sont en JSON UTF-8. Une réponse `204` est vide. Le contrat contient **37 opérations sur 21 chemins**. Les tests comparent ce document de référence à `/openapi.json` généré par FastAPI. Swagger est servi sur `/docs`.
 
-## 1. Accès proposé
+## 1. Accès et authentification
 
-Une dépendance FastAPI fournit `ActorContext(role, profile_id)` après vérification de l’identité. Le contrat décrit un jeton Bearer à titre d’hypothèse CL-01. Ni l’émission de jetons ni l’inscription ne font partie des opérations demandées. En test isolé, injecter quatre identités fictives via `dependency_overrides`. En exploitation, refuser par défaut toute route protégée sans identité vérifiée.
+`POST /auth/login` vérifie l’adresse e-mail et le mot de passe Argon2id et retourne `access_token`, `token_type`, `expires_in` et `user`. Fournir ensuite `Authorization: Bearer <JWT>`. Le serveur valide la signature HS256, l’expiration et les champs requis. Il vérifie l’existence du compte, son activation et la version du jeton. Le rôle et le profil proviennent de PostgreSQL. Le gestionnaire utilise son identifiant de compte comme profil.
 
-Les identifiants visibles dans les exemples sont fictifs. L’API déduit le profil de l’acteur côté serveur. Un expéditeur voit ses envois, un destinataire son suivi et un livreur ses affectations courantes. Le suivi public au sens des champs affichés reste soumis à autorisation.
+`GET /auth/me` renvoie les champs publics `id`, `email`, `role`, `profile_id`. `PATCH /auth/password` vérifie `current_password`, enregistre le hachage de `new_password` et incrémente `token_version` dans la même transaction. Une nouvelle connexion est alors nécessaire. Aucune inscription publique n’est exposée.
+
+Une dépendance FastAPI fournit `ActorContext(role, profile_id)`. L’expéditeur voit ses envois, le destinataire ses réceptions et le livreur ses affectations courantes. Les filtres et les totaux se limitent à ce périmètre.
 
 ## 2. Catalogue des opérations
 
 | Méthode et chemin relatif | Profils admis | Corps | Succès | User Stories |
 |---|---|---|---|---|
+| `POST /auth/login` | public | LoginRequest | 200 LoginResponse | Authentification |
+| `GET /auth/me` | tous les comptes actifs | — | 200 UserRead | Authentification |
+| `PATCH /auth/password` | tous les comptes actifs | PasswordChange | 204 sans contenu | Authentification |
 | `GET /senders` | gestionnaire | — | 200 SenderPage | US-11, US-22 |
 | `POST /senders` | gestionnaire | SenderCreate | 201 SenderRead | US-11 |
 | `GET /senders/{id}` | gestionnaire | — | 200 SenderRead | US-11 |
@@ -35,7 +40,7 @@ Les identifiants visibles dans les exemples sont fictifs. L’API déduit le pro
 | `PATCH /zones/{id}` | gestionnaire | ZonePatch | 200 ZoneRead | US-14 |
 | `DELETE /zones/{id}` | gestionnaire | — | 204 sans contenu | US-14 |
 | `POST /parcels` | gestionnaire, expéditeur | ParcelCreate | 201 ParcelRead | US-01, US-15 |
-| `GET /parcels` | gestionnaire, expéditeur, livreur | — | 200 ParcelPage | US-02, US-09, US-16, US-20, US-21, US-22 |
+| `GET /parcels` | gestionnaire, expéditeur, destinataire, livreur | — | 200 ParcelPage | US-02, US-09, US-16, US-20, US-21, US-22 |
 | `GET /parcels/{id}` | gestionnaire | — | 200 ParcelRead | US-16 |
 | `PATCH /parcels/{id}` | gestionnaire | ParcelPatch | 200 ParcelRead | US-18 |
 | `DELETE /parcels/{id}` | gestionnaire | — | 204 sans contenu | US-19 |
@@ -121,11 +126,11 @@ Pour cet exemple, lire `choices[0].message.content` et vérifier le texte avant 
 
 | HTTP | Exemple de code | Traitement |
 |---|---|---|
-| 401 | AUTH_REQUIRED | Identité manquante ou invalide. |
-| 403 | ROLE_FORBIDDEN | Action interdite à ce rôle. |
+| 401 | UNAUTHORIZED, INVALID_CREDENTIALS, INVALID_TOKEN, EXPIRED_TOKEN, INACTIVE_USER | Identifiants invalides ou jeton absent, invalide ou expiré. En-tête `WWW-Authenticate: Bearer`. |
+| 403 | FORBIDDEN | Action interdite à ce rôle. |
 | 404 | NOT_FOUND | Objet absent, archivé ou hors du périmètre autorisé. |
 | 409 | INVALID_TRANSITION, ZONE_MISMATCH, IN_USE | Conflit avec l’état courant, aucune écriture partielle. |
-| 422 | VALIDATION_ERROR | Corps, filtre ou pagination invalide. Convertir aussi les erreurs de validation FastAPI dans cette enveloppe. |
+| 422 | VALIDATION_ERROR, INVALID_PASSWORD | Corps, filtre ou pagination invalide. Convertir aussi les erreurs de validation FastAPI dans cette enveloppe. |
 | 500 | INTERNAL_ERROR | Erreur non anticipée, détails réservés aux journaux techniques. |
 | 502, 503, 504 | AI_INVALID_RESPONSE, AI_UNAVAILABLE, AI_TIMEOUT | Réponse invalide, panne ou délai dépassé chez le fournisseur. |
 

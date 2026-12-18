@@ -163,6 +163,8 @@ class ParcelService:
         filters = params.filters()
         if actor.role == Role.SENDER:
             scope = "sender_id"
+        elif actor.role == Role.RECIPIENT:
+            scope = "recipient_id"
         elif actor.role == Role.DRIVER:
             scope = "driver_id"
         elif actor.role == Role.MANAGER:

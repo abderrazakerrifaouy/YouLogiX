@@ -32,9 +32,7 @@ class NotificationRepository(AppendRepository[Notification]):
     def get_by_id_and_sender_id(
         self, notification_id: int, sender_id: int
     ) -> Notification | None:
-        query = self._for_sender(sender_id).where(
-            Notification.id == notification_id
-        )
+        query = self._for_sender(sender_id).where(Notification.id == notification_id)
         return self.session.scalar(query)
 
     def get_unread_by_sender_id(
@@ -42,9 +40,7 @@ class NotificationRepository(AppendRepository[Notification]):
     ) -> list[Notification]:
         return self.get_by_sender_id(sender_id, is_read=False, **page)
 
-    def count_by_sender_id(
-        self, sender_id: int, *, is_read: bool | None = None
-    ) -> int:
+    def count_by_sender_id(self, sender_id: int, *, is_read: bool | None = None) -> int:
         return self._count(self._for_sender(sender_id, is_read))
 
     def count_unread_by_sender_id(self, sender_id: int) -> int:
@@ -62,14 +58,10 @@ class NotificationRepository(AppendRepository[Notification]):
         )
 
     def get_by_history_id(self, history_id: int) -> Notification | None:
-        query = select(Notification).where(
-            Notification.history_id == history_id
-        )
+        query = select(Notification).where(Notification.history_id == history_id)
         return self.session.execute(query).scalar_one_or_none()
 
-    def mark_as_read(
-        self, notification_id: int, sender_id: int
-    ) -> Notification | None:
+    def mark_as_read(self, notification_id: int, sender_id: int) -> Notification | None:
         """Preserve the first read time even under concurrent requests."""
         statement = (
             update(Notification)
@@ -77,7 +69,7 @@ class NotificationRepository(AppendRepository[Notification]):
                 Notification.id == notification_id,
                 Notification.sender_id == sender_id,
             )
-            .values(read_at=func.coalesce(Notification.read_at, func.now()))
+            .values(read_at=func.coalesce(Notification.read_at, func.clock_timestamp()))
             .returning(Notification)
             .execution_options(populate_existing=True)
         )

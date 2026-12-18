@@ -3,18 +3,21 @@
 import os
 from collections.abc import Iterator
 from decimal import Decimal
+from secrets import token_hex
 
 import pytest
 from sqlalchemy import Engine, create_engine, func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
+from app.core.identity import Role
 from app.core.models import Driver, Parcel, Recipient, Sender, Zone
 from app.features.drivers.repository import DriverRepository
 from app.features.parcels.repository import ParcelRepository
 from app.features.recipients.repository import RecipientRepository
 from app.features.senders.repository import SenderRepository
 from app.features.zones.repository import ZoneRepository
+from app.seeds.seed import SeedSettings
 
 
 @pytest.fixture(scope="session")
@@ -96,3 +99,13 @@ def parcel(db: Session, zone: Zone, sender: Sender, recipient: Recipient) -> Par
             destination_city="Safi",
         )
     )
+
+
+@pytest.fixture(scope="module")
+def settings() -> SeedSettings:
+    with pytest.MonkeyPatch.context() as env:
+        env.setenv("APP_ENV", "test")
+        env.setenv("ALLOW_DEMO_SEED", "true")
+        for role in Role:
+            env.setenv(f"SEED_{role.value.upper()}_PASSWORD", token_hex(16))
+        return SeedSettings()

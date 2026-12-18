@@ -1,3 +1,4 @@
+from app.features.auth.model import User
 from app.features.drivers.model import Driver
 from app.features.notifications.model import Notification
 from app.features.parcels.model import Parcel
@@ -13,5 +14,6 @@ __all__ = [
     "Recipient",
     "Sender",
     "StatusHistory",
+    "User",
     "Zone",
 ]

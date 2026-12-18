@@ -27,7 +27,7 @@ class Error(BaseModel):
 
 
 ERRORS = {
-    401: "Identité vérifiée requise.",
+    401: "Identifiants incorrects ou jeton absent, invalide ou expiré.",
     403: "Action interdite à ce rôle.",
     404: "Ressource absente ou non visible.",
     409: "Conflit avec l’état actuel de la ressource.",
@@ -41,7 +41,14 @@ ERRORS = {
 
 def errors(*codes: int) -> dict[int | str, dict[str, Any]]:
     """Décrit les erreurs produites par les handlers centralisés."""
-    return {code: {"model": Error, "description": ERRORS[code]} for code in codes}
+    responses: dict[int | str, dict[str, Any]] = {
+        code: {"model": Error, "description": ERRORS[code]} for code in codes
+    }
+    if 401 in responses:
+        responses[401]["headers"] = {
+            "WWW-Authenticate": {"schema": {"type": "string", "example": "Bearer"}}
+        }
+    return responses
 
 
 PROTECTED = errors(401, 403, 422, 500)

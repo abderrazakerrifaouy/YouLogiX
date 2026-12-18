@@ -1,17 +1,15 @@
 # YouLogiX · Développement local
 
-Décompresse le ZIP dans un dossier temporaire. Copie son contenu à la racine de YouLogiX, à côté de app/. Garde ton requirements.txt s’il est identique. Fusionne les fichiers qui existent déjà, notamment .gitignore et app/main.py. La cible Uvicorn est app.main:app. Garde la route GET /api/v1/health pour le contrôle de santé.
+La cible Uvicorn est `app.main:app`. La route `GET /api/v1/health` assure le contrôle de santé.
 
 ## Premier démarrage sous Windows
 
-Ouvre Docker Desktop en mode conteneurs Linux et PowerShell à la racine du projet. Ces commandes créent le fichier .env avec deux mots de passe locaux différents si le fichier est absent.
+Ouvrir Docker Desktop en mode conteneurs Linux et PowerShell à la racine du projet. [Préparer le fichier .env et la clé JWT](README.md#installation-sous-powershell) avant de lancer les services.
 
 ```powershell
-if (!(Test-Path .env)) {
-  (Get-Content .env.example) -replace '^POSTGRES_PASSWORD=$', ('POSTGRES_PASSWORD=' + [guid]::NewGuid().ToString('N')) -replace '^PGADMIN_DEFAULT_PASSWORD=$', ('PGADMIN_DEFAULT_PASSWORD=' + [guid]::NewGuid().ToString('N')) | Set-Content .env -Encoding ascii
-}
 docker compose config --quiet
 docker compose up -d --build
+docker compose exec api alembic upgrade head
 docker compose ps
 ```
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "YouLogiX • API logistique",
     "version": "1.0.0",
-    "description": "Contrat de conception proposé. Les identités sont fournies par le serveur. Les identifiants de profil ne constituent pas une preuve d’accès."
+    "description": "Gestion logistique de l’enregistrement d’un colis à sa remise au destinataire. Les listes sont paginées et les erreurs incluent un identifiant de requête.\n\nHealth et login sont publics. Exécuter POST /api/v1/auth/login, puis coller uniquement access_token dans **Authorize**. Un jeton absent ou invalide produit une erreur 401, un rôle interdit une erreur 403."
   },
   "servers": [
     {
@@ -36,7 +36,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -147,7 +155,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -240,7 +256,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -322,7 +346,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -417,7 +449,15 @@
             "description": "Opération terminée"
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -511,7 +551,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -622,7 +670,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -715,7 +771,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -797,7 +861,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -892,7 +964,15 @@
             "description": "Opération terminée"
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -986,7 +1066,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1097,7 +1185,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1190,7 +1286,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1272,7 +1376,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1367,7 +1479,15 @@
             "description": "Opération terminée"
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1461,7 +1581,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1572,7 +1700,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1665,7 +1801,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1747,7 +1891,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1842,7 +1994,15 @@
             "description": "Opération terminée"
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1936,7 +2096,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2013,7 +2181,7 @@
           "parcels"
         ],
         "summary": "Lister les colis visibles",
-        "description": "Accès proposé pour gestionnaire, expéditeur, livreur. US-02, US-09, US-16, US-20, US-21, US-22. Rechercher par identifiant ou description. Combiner les filtres par ET après restriction au profil.",
+        "description": "Le gestionnaire voit tous les colis actifs ou livrés. L’expéditeur voit ses envois, le destinataire ses réceptions et le livreur ses affectations. Les filtres se cumulent sur ce périmètre.",
         "operationId": "get_parcels",
         "responses": {
           "200": {
@@ -2027,7 +2195,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2211,7 +2387,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2293,7 +2477,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2388,7 +2580,15 @@
             "description": "Opération terminée"
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2482,7 +2682,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2577,7 +2785,15 @@
             "description": "Opération terminée"
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2671,7 +2887,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2775,7 +2999,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2859,7 +3091,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2943,7 +3183,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -3065,7 +3313,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -3149,7 +3405,15 @@
             }
           },
           "401": {
-            "description": "Identité absente ou invalide",
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -3265,14 +3529,209 @@
         "parameters": [],
         "security": []
       }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Ouvrir une session",
+        "description": "Opération publique. Copier access_token seul dans Authorize pour les requêtes protégées.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres ou corps de requête invalides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Consulter son profil",
+        "description": "Renvoie le compte actif et le profil actuellement associé en base.",
+        "operationId": "get_current_user",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/auth/password": {
+      "patch": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Changer son mot de passe",
+        "description": "Vérifie le mot de passe actuel et révoque tous les jetons du compte. Se reconnecter ensuite.",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres ou corps de requête invalides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
+        "description": "Coller uniquement access_token obtenu via POST /api/v1/auth/login.",
         "scheme": "bearer",
-        "description": "Dispositif proposé pour CL-01. Jeton fourni par un mécanisme de confiance à définir."
+        "bearerFormat": "JWT"
       }
     },
     "schemas": {
@@ -4393,6 +4852,129 @@
         "required": [
           "items"
         ]
+      },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email",
+            "example": "manager@youlogix.test"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest"
+      },
+      "LoginResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer",
+            "enum": [
+              "bearer"
+            ]
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in",
+          "user"
+        ],
+        "title": "LoginResponse"
+      },
+      "PasswordChange": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "format": "password",
+            "title": "Current Password",
+            "writeOnly": true
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 12,
+            "format": "password",
+            "title": "New Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange"
+      },
+      "UserRead": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "manager",
+              "driver",
+              "sender",
+              "recipient"
+            ],
+            "title": "Role"
+          },
+          "profile_id": {
+            "type": "integer",
+            "maximum": 9223372036854775807,
+            "title": "Profile Id",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "maximum": 9223372036854775807,
+            "title": "Id",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "profile_id",
+          "id",
+          "email"
+        ],
+        "title": "UserRead"
       }
     }
   }

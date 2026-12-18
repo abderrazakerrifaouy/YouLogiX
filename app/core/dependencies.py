@@ -12,6 +12,10 @@ from app.core.config import LLMSettings, get_llm_settings
 from app.core.database import get_db
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.identity import ActorContext, Role
+from app.core.security import AccessClaims, decode_access_token
+from app.features.auth.repository import UserRepository
+from app.features.auth.schema import UserRead
+from app.features.auth.service import AuthService
 from app.features.chatbot.client import LLMClient
 from app.features.chatbot.service import ChatbotService
 from app.features.drivers.repository import DriverRepository
@@ -34,15 +38,34 @@ Database = Annotated[Session, Depends(get_db)]
 bearer = HTTPBearer(
     scheme_name="bearerAuth",
     auto_error=False,
-    description="Accès fermé tant qu'aucun fournisseur d'identité vérifiée n'est raccordé.",
+    bearerFormat="JWT",
+    description="Coller uniquement access_token obtenu via POST /api/v1/auth/login.",
 )
 
 
-def get_current_actor(
+def get_auth_service(db: Database) -> AuthService:
+    return AuthService(UserRepository(db))
+
+
+def get_token_claims(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> AccessClaims:
+    if credentials is None:
+        raise UnauthorizedError()
+    return decode_access_token(credentials.credentials)
+
+
+def get_current_user(
+    claims: Annotated[AccessClaims, Depends(get_token_claims)],
+    service: Annotated[AuthService, Depends(get_auth_service)],
+) -> UserRead:
+    return service.get_current_user(claims)
+
+
+def get_current_actor(
+    user: Annotated[UserRead, Depends(get_current_user)],
 ) -> ActorContext:
-    """Refuse tout jeton sans vérificateur de confiance configuré."""
-    raise UnauthorizedError()
+    return ActorContext(role=user.role, profile_id=user.profile_id)
 
 
 def require_roles(*allowed: Role) -> Callable[[ActorContext], ActorContext]:

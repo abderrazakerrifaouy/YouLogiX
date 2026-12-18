@@ -1,14 +1,28 @@
 """Client ASGI et identités fictives réservés aux tests HTTP."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
+from secrets import token_hex
 
 import httpx
 import pytest
 
+from app.core.config import get_jwt_settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_actor
 from app.core.identity import ActorContext, Role
 from app.main import app
+
+
+@pytest.fixture(scope="session", autouse=True)
+def jwt_config() -> Iterator[None]:
+    """Isole les signatures de test des secrets locaux."""
+    with pytest.MonkeyPatch.context() as env:
+        env.setenv("JWT_SECRET_KEY", token_hex(32))
+        env.setenv("JWT_ALGORITHM", "HS256")
+        env.setenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "60")
+        get_jwt_settings.cache_clear()
+        yield
+        get_jwt_settings.cache_clear()
 
 
 @pytest.fixture

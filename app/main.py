@@ -1,11 +1,15 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
 from app.core.api import errors
+from app.core.config import get_jwt_settings
 from app.core.handlers import register_exception_handlers
 from app.core.logging import RequestLoggingMiddleware, configure_logging
+from app.features.auth.router import router as auth
 from app.features.chatbot.router import router as chatbot
 from app.features.drivers.router import router as drivers
 from app.features.notifications.router import router as notifications
@@ -15,19 +19,31 @@ from app.features.senders.router import router as senders
 from app.features.tracking.router import router as tracking
 from app.features.zones.router import router as zones
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    get_jwt_settings()
+    yield
+
+
 configure_logging()
 app = FastAPI(
+    lifespan=lifespan,
     title="YouLogiX",
     version="1.0.0",
     description=(
         "Gestion logistique de l’enregistrement d’un colis à sa remise au destinataire. "
         "Les listes sont paginées et les erreurs incluent un identifiant de requête.\n\n"
-        "**Accès** — Le contrôle de santé est public. Les autres opérations exigent "
-        "une identité vérifiée. Sans fournisseur d’identité configuré, elles renvoient "
-        "401, même en présence d’un jeton Bearer."
+        "Health et login sont publics. Exécuter POST /api/v1/auth/login, puis "
+        "coller uniquement access_token dans **Authorize**. Un jeton absent ou "
+        "invalide produit une erreur 401, un rôle interdit une erreur 403."
     ),
     openapi_tags=[
         {"name": "Health", "description": "Disponibilité du processus API."},
+        {
+            "name": "Authentication",
+            "description": "Connexion JWT, profil et mot de passe.",
+        },
         {
             "name": "Zones",
             "description": "Secteurs et codes postaux gérés par le gestionnaire.",
@@ -85,6 +101,7 @@ def get_health() -> Health:
 
 
 for router in (
+    auth,
     zones,
     senders,
     recipients,

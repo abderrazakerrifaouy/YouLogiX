@@ -38,6 +38,35 @@ class UnauthorizedError(AppError):
     default_message = "Veuillez vous authentifier pour continuer."
 
 
+class InvalidCredentialsError(UnauthorizedError):
+    code = "INVALID_CREDENTIALS"
+    default_message = "Adresse e-mail ou mot de passe incorrect."
+
+
+class InvalidTokenError(UnauthorizedError):
+    code = "INVALID_TOKEN"
+    default_message = "Jeton d’accès invalide."
+
+
+class ExpiredTokenError(InvalidTokenError):
+    code = "EXPIRED_TOKEN"
+    default_message = "Jeton d’accès expiré."
+
+
+class InactiveUserError(InvalidTokenError):
+    code = "INACTIVE_USER"
+
+
+class InvalidPasswordError(BusinessValidationError):
+    code = "INVALID_PASSWORD"
+    default_message = "Le mot de passe actuel est incorrect."
+
+
+class UserAlreadyExistsError(AlreadyExistsError):
+    code = "USER_ALREADY_EXISTS"
+    default_message = "Un compte existe déjà pour cette adresse ou ce profil."
+
+
 class ForbiddenError(AppError):
     code = "FORBIDDEN"
     default_message = "Vous n’êtes pas autorisé à effectuer cette action."

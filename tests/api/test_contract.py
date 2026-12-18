@@ -19,7 +19,7 @@ OPERATIONS = [
     (method, path)
     for path, group in REFERENCE["paths"].items()
     for method in group
-    if path != "/health"
+    if path not in ("/health", "/auth/login")
 ]
 
 
@@ -49,13 +49,15 @@ async def test_openapi_contract(client: httpx.AsyncClient) -> None:
     spec = response.json()
     prefix = REFERENCE["servers"][0]["url"]
     paths = spec["paths"]
-    assert len(paths) == 18
+    assert len(paths) == 21
+    assert spec["components"]["securitySchemes"]["bearerAuth"]["bearerFormat"] == "JWT"
     assert set(paths) == {prefix + path for path in REFERENCE["paths"]}
     routes = list(declared_routes(app.routes))
-    assert len(routes) == len({r.operation_id for r in routes}) == 34
-    assert sum(map(len, paths.values())) == 34
+    assert len(routes) == len({r.operation_id for r in routes}) == 37
+    assert sum(map(len, paths.values())) == 37
     assert [tag["name"] for tag in spec["tags"]] == [
         "Health",
+        "Authentication",
         "Zones",
         "Senders",
         "Recipients",
@@ -94,6 +96,8 @@ async def test_openapi_contract(client: httpx.AsyncClient) -> None:
             assert expected["responses"].keys() == operation["responses"].keys()
             for code, original in expected["responses"].items():
                 result = operation["responses"][code]
+                if code == "401":
+                    assert "WWW-Authenticate" in result["headers"]
                 if code == "204":
                     assert "content" not in result
                 else:
@@ -131,7 +135,14 @@ async def test_protected_routes_deny_unverified_identity(
         assert response.json()["request_id"] == response.headers["X-Request-ID"]
 
 
-@pytest.mark.parametrize("method,path", OPERATIONS)
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        (method, path)
+        for method, path in OPERATIONS
+        if not path.startswith("/auth/") and (method, path) != ("get", "/parcels")
+    ],
+)
 async def test_unauthorized_role_never_reaches_the_database(
     client: httpx.AsyncClient,
     as_role: Callable[[Role, int], None],

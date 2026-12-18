@@ -1,10 +1,11 @@
 # YouLogiX — Livraison de l’API REST
 
-## Bilan du 18 décembre 2026
+## API et authentification JWT
 
 | Module | Endpoints prévus | Implémentés | Testés | Statut |
 | --- | ---: | ---: | ---: | --- |
 | Health | 1 | 1 | 1 | Public |
+| Authentication | 3 | 3 | 3 | Connexion, profil, mot de passe |
 | Zones | 5 | 5 | 5 | Validé |
 | Senders | 5 | 5 | 5 | Validé |
 | Recipients | 5 | 5 | 5 | Validé |
@@ -13,9 +14,9 @@
 | Tracking | 2 | 2 | 2 | Validé |
 | Notifications | 2 | 2 | 2 | Validé |
 | Chatbot | 1 | 1 | 1 | Validé avec simulation et modèle local |
-| **Total** | **34** | **34** | **34** | **18 chemins** |
+| **Total** | **37** | **37** | **37** | **21 chemins** |
 
-**Limite d’exploitation.** Les 33 opérations protégées ont été vérifiées avec des identités de test. Le dépôt ne fournit aucun vérificateur d’identité réel. Dans l’API normale, `get_current_actor` refuse donc tout accès protégé avec HTTP 401, même avec un jeton arbitraire. Le branchement restant consiste à fournir un `ActorContext` vérifié par un fournisseur de confiance dans `app/core/dependencies.py`. Les identifiants et rôles fournis librement par un client ne font pas autorité.
+Les 35 opérations protégées exigent un JWT. La base détermine le rôle et le profil courant. Voir le [guide de configuration](../README.md) pour les variables, les comptes de test et la matrice des droits.
 
 ## Démarrage dans PowerShell
 
@@ -28,7 +29,7 @@ docker compose ps
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
 ```
 
-Sur une nouvelle base vide destinée au projet, installer le schéma avec `docker compose exec api python -m alembic upgrade head`. La campagne de tests n’a appliqué cette migration qu’à des bases jetables.
+Installer les migrations manquantes avec `docker compose exec api python -m alembic upgrade head`. La campagne de tests n’a appliqué cette migration qu’à des bases jetables.
 
 - [Swagger](http://127.0.0.1:8000/docs)
 - [ReDoc](http://127.0.0.1:8000/redoc)
@@ -51,27 +52,15 @@ Choisir une commande selon le contrôle voulu.
 | ` .\scripts\test-api.ps1 -Demo` | Rejoue la livraison en HTTP avec les journaux et les assertions. |
 | ` .\scripts\test-api.ps1 -Swagger` | Lance le [Swagger de test](http://127.0.0.1:8010/docs) sur la boucle locale. |
 
-Chaque exécution crée une base provisoire sans volume du projet et lui applique la migration existante. Le mode Swagger affiche quatre jetons aléatoires dans le terminal. Dans **Authorize**, saisir le jeton seul. Pour changer de rôle, utiliser **Logout** puis **Authorize**. Les jetons sont propres au processus de test. Arrêter avec Ctrl+C pour fermer la session et retirer le conteneur temporaire. Le chatbot interactif utilise le service local sur le port 8001.
+Chaque exécution crée une base provisoire sans volume du projet et lui applique les migrations. Le mode Swagger utilise le seed et la connexion réelle avec une clé JWT propre à la session. Configurer les quatre mots de passe de démonstration, `APP_ENV=test` et `ALLOW_DEMO_SEED=true`. Le terminal n’affiche aucun jeton. Arrêter avec Ctrl+C pour fermer la session et retirer le conteneur temporaire. Le chatbot interactif utilise le service local sur le port 8001.
 
 ### Parcours manuel
 
-Les chemins suivants sont relatifs à `/api/v1`. Sur la base vierge, créer les premières fiches dans l’ordre indiqué. Les profils de démonstration correspondent chacun à la fiche numéro 1 de leur table.
+Suivre la [procédure Swagger](../README.md#connexion-swagger) en utilisant les comptes principaux. Pour vérifier le cloisonnement, relever un identifiant avec `sender@youlogix.test` puis se reconnecter avec `sender2@youlogix.test`. Le filtre `GET /parcels?parcel_id={id}` doit donner un total nul. La route `GET /parcels/{id}/tracking` doit renvoyer 404. La consultation du journal complet reste réservée au gestionnaire.
 
-| Étape | Rôle | Opération | Corps JSON ou vérification |
-| --- | --- | --- | --- |
-| 1 | manager | POST /zones | `{"name":"Safi Centre","postal_code":"46000"}` |
-| 2 | manager | POST /senders | `{"first_name":"Salma","last_name":"Exemple","phone":"0101","address":"Casablanca"}` |
-| 3 | manager | POST /recipients | `{"first_name":"Amine","last_name":"Exemple","phone":"0202","address":"Safi"}` |
-| 4 | manager | POST /drivers | `{"first_name":"Nour","last_name":"Exemple","phone":"0303","vehicle":"Fourgon","zone_id":1}` |
-| 5 | manager | POST /parcels | `{"sender_id":1,"recipient_id":1,"zone_id":1,"destination_city":"Safi","description":"Deux livres","weight_kg":1.25}` |
-| 6 | manager | GET /parcels/1/history | Une entrée `created`, ancien statut nul. |
-| 7 | manager | PUT /parcels/1/assignment | `{"driver_id":1}` |
-| 8 à 11 | driver | PATCH /parcels/1/status | Envoyer `{"status":"collected"}`, puis remplacer la valeur par `in_stock`, `in_transit` et `delivered`, dans cet ordre. |
-| 12 | manager | GET /parcels/1/history | Cinq événements chronologiques. Le profil recipient peut vérifier les étapes sur GET /parcels/1/tracking. |
-| 13 | sender | GET /notifications?unread=true | Quatre notifications. Relever un identifiant. |
-| 14 | sender | PATCH /notifications/{id}/read | Aucun corps. Répéter l’appel conserve `read_at`. Il reste trois notifications non lues. |
+## Résultats de la livraison initiale avant JWT
 
-## Résultats et conformité
+Les mesures et fichiers ci-dessous concernent les 34 opérations initiales. Pour la suite actuelle, exécuter `.\scripts\test-api.ps1` depuis la racine du dépôt.
 
 - La suite finale a exécuté **185 tests en 6,36 s**, tous réussis, dont 99 nouveaux tests HTTP. Les 33 opérations protégées ont chacune été testées sans identité, avec un jeton arbitraire et avec un rôle interdit. Les tests vérifient également les droits de deux profils du même rôle, les totaux filtrés et le retrait d’accès après réaffectation.
 - Le script de démonstration automatique a réussi. Le serveur de test sur le port 8010 a été vérifié avec les quatre rôles et des requêtes sans jeton ou avec un jeton inconnu, puis arrêté.
