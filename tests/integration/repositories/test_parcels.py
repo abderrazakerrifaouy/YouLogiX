@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -90,9 +91,11 @@ def test_scope_and_combined_filters(
     )
     assert repo.search(description, **filters) == [target]
     assert repo.count(description, **filters) == 1
-    assert repo.search(parcel_id=target.id, **filters) == [target]
-    assert repo.get_all(parcel_id=other.id, **filters) == []
-    assert repo.count(parcel_id=other.id, **filters) == 0
+    filters["parcel_id"] = target.id
+    assert repo.search(**filters) == [target]
+    filters["parcel_id"] = other.id
+    assert repo.get_all(**filters) == []
+    assert repo.count(**filters) == 0
     assert repo.search("%") == [boundary, target]
     assert repo.search("' OR 1=1 --") == []
     assert repo.search(sender_id=other_sender.id, driver_id=driver.id) == []
@@ -124,7 +127,7 @@ def test_pagination_and_stable_sort(db: Session, parcel: Parcel) -> None:
     ],
 )
 def test_reject_invalid_page_or_filter(
-    db: Session, options: dict[str, int | str]
+    db: Session, options: dict[str, Any]
 ) -> None:
     with pytest.raises(ValueError):
         ParcelRepository(db).search(**options)

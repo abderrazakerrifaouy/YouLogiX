@@ -8,6 +8,18 @@ class StatusHistoryRepository(AppendRepository[StatusHistory]):
     model = StatusHistory
     sort_fields = ("changed_at",)
 
+    def get_all(
+        self, *, limit: int = 20, offset: int = 0, direction: Direction = "asc"
+    ) -> list[StatusHistory]:
+        """Liste les événements de tous les colis par date."""
+        return self._page(
+            select(StatusHistory),
+            limit=limit,
+            offset=offset,
+            sort="changed_at",
+            direction=direction,
+        )
+
     def get_by_parcel_id(
         self,
         parcel_id: int,

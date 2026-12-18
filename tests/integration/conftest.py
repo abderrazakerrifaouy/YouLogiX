@@ -1,4 +1,4 @@
-"""Run against a migrated PostgreSQL *_test database via TEST_DATABASE_URL."""
+"""Fixtures communes aux repositories et services sur PostgreSQL *_test."""
 
 import os
 from collections.abc import Iterator
@@ -67,9 +67,7 @@ def sender(db: Session) -> Sender:
 @pytest.fixture
 def recipient(db: Session) -> Recipient:
     return RecipientRepository(db).create(
-        Recipient(
-            first_name="Test", last_name="Client", phone="2", address="B"
-        )
+        Recipient(first_name="Test", last_name="Client", phone="2", address="B")
     )
 
 
@@ -87,9 +85,7 @@ def driver(db: Session, zone: Zone) -> Driver:
 
 
 @pytest.fixture
-def parcel(
-    db: Session, zone: Zone, sender: Sender, recipient: Recipient
-) -> Parcel:
+def parcel(db: Session, zone: Zone, sender: Sender, recipient: Recipient) -> Parcel:
     return ParcelRepository(db).create(
         Parcel(
             sender_id=sender.id,

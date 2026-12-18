@@ -38,7 +38,7 @@ def get_request_id(state: State) -> str:
 
 
 class _RequestFormatter(logging.Formatter):
-    converter = time.gmtime
+    converter = staticmethod(time.gmtime)
 
     def format(self, record: logging.LogRecord) -> str:
         state = _request_state.get()

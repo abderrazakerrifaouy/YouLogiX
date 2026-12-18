@@ -1,3 +1,5 @@
+from typing import TypeVar
+
 import pytest
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
@@ -9,6 +11,8 @@ from app.features.parcels.repository import ParcelRepository
 from app.features.recipients.repository import RecipientRepository
 from app.features.senders.repository import SenderRepository
 from app.features.zones.repository import ZoneRepository
+
+ContactRepo = TypeVar("ContactRepo", SenderRepository, RecipientRepository)
 
 
 def test_zone_crud(db: Session, zone: Zone) -> None:
@@ -71,7 +75,7 @@ def test_foreign_key_restricts_delete(
 
 @pytest.mark.parametrize("repository", [SenderRepository, RecipientRepository])
 def test_contact_lookups_and_literal_search(
-    db: Session, repository: type[SenderRepository] | type[RecipientRepository]
+    db: Session, repository: type[ContactRepo]
 ) -> None:
     contacts = repository(db)
     records = [

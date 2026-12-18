@@ -12,6 +12,10 @@ class ZoneRepository(BaseRepository[Zone]):
     filter_fields = search_fields = ("name", "postal_code")
     writable_fields = frozenset(filter_fields)
 
+    def lock_by_id(self, zone_id: int) -> Zone | None:
+        """Relit la zone sous verrou avant une écriture."""
+        return self._lock(select(Zone).where(Zone.id == zone_id))
+
     def get_by_name(
         self, name: str, **page: Unpack[PageOptions]
     ) -> list[Zone]:

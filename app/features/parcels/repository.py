@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import TypedDict, Unpack
+from typing import ClassVar, TypedDict, Unpack
 
 from sqlalchemy import Select, func, select, update
 
@@ -44,7 +44,7 @@ class ParcelRepository(EditableRepository[Parcel]):
             "status",
         }
     )
-    _exact_filters = {
+    _exact_filters: ClassVar = {
         "parcel_id": Parcel.id,
         "sender_id": Parcel.sender_id,
         "recipient_id": Parcel.recipient_id,

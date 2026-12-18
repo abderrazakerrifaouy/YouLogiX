@@ -1,0 +1,26 @@
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from app.features.parcels.policy import ParcelStatus
+from app.shared.schema import Identifier
+
+
+class HistoryRead(BaseModel):
+    id: Identifier
+    parcel_id: Identifier
+    old_status: ParcelStatus | None
+    new_status: ParcelStatus
+    changed_at: datetime
+    driver_id: Identifier | None
+
+
+class TrackingStep(BaseModel):
+    status: ParcelStatus
+    changed_at: datetime
+
+
+class TrackingRead(BaseModel):
+    parcel_id: Identifier
+    status: ParcelStatus
+    steps: list[TrackingStep]

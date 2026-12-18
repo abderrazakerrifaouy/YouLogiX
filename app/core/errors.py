@@ -121,3 +121,8 @@ class ResourceInUseError(ConflictError):
 class ChatbotUnavailableError(ExternalServiceError):
     code = "CHATBOT_UNAVAILABLE"
     default_message = "Le chatbot est temporairement indisponible."
+
+
+class ChatbotInvalidResponseError(ExternalServiceError):
+    code = "CHATBOT_INVALID_RESPONSE"
+    default_message = "La réponse du chatbot est invalide."
