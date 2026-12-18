@@ -1,5 +1,7 @@
 # YouLogiX — Rapport de livraison de la couche Service
 
+> Ce rapport décrit la première livraison des services. La [livraison de l’API REST](api-rest.md) ajoute notamment les droits d’accès, le service de notifications, la création d’un destinataire avec son envoi et la configuration du LLM dans Compose.
+
 ## Interfaces et dépendances
 
 Les noms anglais suivent les modules, modèles et exceptions du dépôt. Les services de données sont synchrones. Les dépendances de `app/core/dependencies.py` les construisent à partir de la session `get_db` de FastAPI. Les constructeurs acceptent aussi des repositories injectés en test.

@@ -141,6 +141,7 @@ def test_archive_keeps_references(
     parcels: ParcelService,
     shipment: ParcelCreate,
 ) -> None:
+    assert shipment.sender_id is not None and shipment.recipient_id is not None
     key = parcels.create(shipment).id
     parcels.delete(key)
     assert parcels.get_all() == []
@@ -177,6 +178,7 @@ def test_missing_relations(
 def test_shared_recipient_and_combined_filters(
     db: Session, parcels: ParcelService, shipment: ParcelCreate, driver: Driver
 ) -> None:
+    assert shipment.recipient_id is not None
     other = get_sender_service(db).create(
         SenderCreate(first_name="Test", last_name="S", phone="1", address="A")
     )

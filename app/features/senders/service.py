@@ -5,9 +5,15 @@ from app.core.logging import get_logger
 from app.features.senders.mapper import to_read
 from app.features.senders.model import Sender
 from app.features.senders.repository import SenderRepository
-from app.features.senders.schema import SenderCreate, SenderPatch, SenderRead
+from app.features.senders.schema import (
+    SenderCreate,
+    SenderPage,
+    SenderPatch,
+    SenderRead,
+)
 from app.shared.base_repository import PageOptions
 from app.shared.contact_schema import ContactQuery
+from app.shared.pagination import ContactParams
 from app.shared.transaction import transaction
 
 logger = get_logger(__name__)
@@ -37,6 +43,12 @@ class SenderService:
     def get_all(self, **options: Unpack[ContactQuery]) -> list[SenderRead]:
         """Recherche les expéditeurs par texte ou coordonnées."""
         return [to_read(row) for row in self.senders.get_all(**options)]
+
+    def get_page(self, params: ContactParams) -> SenderPage:
+        """Applique les mêmes filtres aux résultats et au total."""
+        filters = params.filters()
+        items = self.get_all(**filters, **params.options())
+        return SenderPage.build(params, items, lambda: self.senders.count(**filters))
 
     def get_by_email(
         self, email: str | None, **page: Unpack[PageOptions]

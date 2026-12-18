@@ -5,7 +5,13 @@ from app.core.logging import get_logger
 from app.features.zones.mapper import to_read
 from app.features.zones.model import Zone
 from app.features.zones.repository import ZoneRepository
-from app.features.zones.schema import ZoneCreate, ZonePatch, ZoneRead
+from app.features.zones.schema import (
+    ZoneCreate,
+    ZonePage,
+    ZoneParams,
+    ZonePatch,
+    ZoneRead,
+)
 from app.shared.base_repository import PageOptions
 from app.shared.transaction import transaction
 
@@ -51,6 +57,12 @@ class ZoneService:
     def get_all(self, **options: Unpack[ZoneQuery]) -> list[ZoneRead]:
         """Recherche les zones par nom, code postal ou texte libre."""
         return [to_read(row) for row in self.zones.get_all(**options)]
+
+    def get_page(self, params: ZoneParams) -> ZonePage:
+        """Applique les mêmes filtres aux résultats et au total."""
+        filters = params.filters()
+        items = self.get_all(**filters, **params.options())
+        return ZonePage.build(params, items, lambda: self.zones.count(**filters))
 
     def get_by_postal_code(
         self, postal_code: str, **page: Unpack[PageOptions]

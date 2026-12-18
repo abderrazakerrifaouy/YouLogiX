@@ -1,4 +1,5 @@
-from app.shared.contact_schema import ContactCreate, ContactPatch
+from app.shared.contact_schema import ContactCreate, ContactPatch, Email
+from app.shared.pagination import Page
 from app.shared.schema import Identifier
 
 
@@ -12,3 +13,8 @@ class SenderPatch(ContactPatch):
 
 class SenderRead(SenderCreate):
     id: Identifier
+    email: Email | None
+
+
+class SenderPage(Page[SenderRead]):
+    """Page d'expéditeurs."""

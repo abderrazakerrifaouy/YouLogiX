@@ -7,11 +7,13 @@ from app.features.recipients.model import Recipient
 from app.features.recipients.repository import RecipientRepository
 from app.features.recipients.schema import (
     RecipientCreate,
+    RecipientPage,
     RecipientPatch,
     RecipientRead,
 )
 from app.shared.base_repository import PageOptions
 from app.shared.contact_schema import ContactQuery
+from app.shared.pagination import ContactParams
 from app.shared.transaction import transaction
 
 logger = get_logger(__name__)
@@ -41,6 +43,14 @@ class RecipientService:
     def get_all(self, **options: Unpack[ContactQuery]) -> list[RecipientRead]:
         """Recherche les destinataires par texte ou coordonnées."""
         return [to_read(row) for row in self.recipients.get_all(**options)]
+
+    def get_page(self, params: ContactParams) -> RecipientPage:
+        """Applique les mêmes filtres aux résultats et au total."""
+        filters = params.filters()
+        items = self.get_all(**filters, **params.options())
+        return RecipientPage.build(
+            params, items, lambda: self.recipients.count(**filters)
+        )
 
     def get_by_phone(
         self, phone: str, **page: Unpack[PageOptions]

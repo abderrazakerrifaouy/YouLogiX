@@ -5,6 +5,7 @@ from app.core.errors import (
     ConflictError,
     DriverNotFoundError,
     DriverZoneMismatchError,
+    ForbiddenError,
     ParcelAlreadyDeliveredError,
     ParcelNotAssignedError,
     ParcelNotDeletableError,
@@ -14,6 +15,7 @@ from app.core.errors import (
     SenderNotFoundError,
     ZoneNotFoundError,
 )
+from app.core.identity import ActorContext, Role
 from app.core.logging import get_logger
 from app.features.drivers.model import Driver
 from app.features.drivers.repository import DriverRepository
@@ -22,8 +24,16 @@ from app.features.notifications.repository import NotificationRepository
 from app.features.parcels.mapper import to_read
 from app.features.parcels.model import Parcel
 from app.features.parcels.policy import ParcelStatus, check_transition
-from app.features.parcels.repository import ParcelFilters, ParcelPage, ParcelRepository
-from app.features.parcels.schema import ParcelCreate, ParcelPatch, ParcelRead
+from app.features.parcels.repository import ParcelFilters, ParcelRepository
+from app.features.parcels.repository import ParcelPage as ParcelOptions
+from app.features.parcels.schema import (
+    ParcelCreate,
+    ParcelPage,
+    ParcelParams,
+    ParcelPatch,
+    ParcelRead,
+)
+from app.features.recipients.model import Recipient
 from app.features.recipients.repository import RecipientRepository
 from app.features.senders.repository import SenderRepository
 from app.features.tracking.mapper import to_tracking
@@ -92,19 +102,48 @@ class ParcelService:
         if not self.zones.exists(zone_id):
             raise ZoneNotFoundError()
 
-    def create(self, data: ParcelCreate) -> ParcelRead:
+    def create(
+        self, data: ParcelCreate, *, actor: ActorContext | None = None
+    ) -> ParcelRead:
         """Crée le colis sans affectation et son premier événement."""
         with transaction(self.session):
-            if not self.senders.exists(data.sender_id):
+            sender_id = data.sender_id
+            if actor is not None and actor.role == Role.SENDER:
+                if {"sender_id", "priority"} & data.model_fields_set:
+                    raise ForbiddenError()
+                sender_id = actor.profile_id
+            elif actor is not None and actor.role != Role.MANAGER:
+                raise ForbiddenError()
+            if sender_id is None:
+                raise BusinessValidationError()
+            if not self.senders.exists(sender_id):
                 raise SenderNotFoundError()
-            if not self.recipients.exists(data.recipient_id):
-                raise RecipientNotFoundError()
             self._check_zone(data.zone_id)
             if data.weight_kg <= 0:
                 raise BusinessValidationError()
 
+            recipient_id = data.recipient_id
+            if data.recipient is not None:
+                recipient_id = self.recipients.create(
+                    Recipient(**data.recipient.model_dump())
+                ).id
+            elif recipient_id is None:
+                raise BusinessValidationError()
+            elif actor is not None and actor.role == Role.SENDER:
+                if not self.parcels.exists_for_contacts(sender_id, recipient_id):
+                    raise RecipientNotFoundError()
+            elif not self.recipients.exists(recipient_id):
+                raise RecipientNotFoundError()
+
             parcel = self.parcels.create(
-                Parcel(**data.model_dump(), status=ParcelStatus.CREATED)
+                Parcel(
+                    **data.model_dump(
+                        exclude={"recipient", "recipient_id", "sender_id"}
+                    ),
+                    sender_id=sender_id,
+                    recipient_id=recipient_id,
+                    status=ParcelStatus.CREATED,
+                )
             )
             self.history.add_history(parcel, old_status=None)
             result = to_read(parcel)
@@ -119,12 +158,32 @@ class ParcelService:
         """Combine les critères de recherche, le tri et la pagination."""
         return [to_read(row) for row in self.parcels.get_all(**options)]
 
+    def get_page(self, params: ParcelParams, actor: ActorContext) -> ParcelPage:
+        """Restreint les éléments et le total avant la pagination."""
+        filters = params.filters()
+        if actor.role == Role.SENDER:
+            scope = "sender_id"
+        elif actor.role == Role.DRIVER:
+            scope = "driver_id"
+        elif actor.role == Role.MANAGER:
+            scope = None
+        else:
+            raise ForbiddenError()
+        if scope:
+            if scope in filters and filters[scope] != actor.profile_id:
+                return ParcelPage(items=[], page=params.page, size=params.size, total=0)
+            filters[scope] = actor.profile_id
+        items = self.get_all(**filters, **params.options())
+        return ParcelPage.build(params, items, lambda: self.parcels.count(**filters))
+
     def update(self, parcel_id: int, data: ParcelPatch) -> ParcelRead:
         """Corrige les champs autorisés sans modifier statut ni affectation."""
         with transaction(self.session):
             parcel = self._require(parcel_id, lock=True)
             if parcel.status == ParcelStatus.DELIVERED:
                 raise ParcelAlreadyDeliveredError()
+            if parcel.status != ParcelStatus.CREATED:
+                raise ParcelNotEditableError()
             if data.zone_id is not None:
                 self._check_zone(data.zone_id)
                 if parcel.driver_id is not None and data.zone_id != parcel.zone_id:
@@ -168,6 +227,7 @@ class ParcelService:
         status: ParcelStatus | str,
         *,
         driver_id: int | None = None,
+        actor: ActorContext | None = None,
     ) -> ParcelRead:
         """Enregistre une seule fois la transition, son journal et sa notification."""
         try:
@@ -176,15 +236,19 @@ class ParcelService:
             raise BusinessValidationError() from exc
 
         with transaction(self.session):
-            assigned = self._require(parcel_id).driver_id
+            if actor is not None and actor.role != Role.DRIVER:
+                raise ForbiddenError()
+            assigned = actor.profile_id if actor else self._require(parcel_id).driver_id
             if assigned is None:
                 raise ParcelNotAssignedError()
             driver = self._lock_driver(assigned)
             parcel = self._require(parcel_id, lock=True)
             # L'affectation a pu changer pendant l'attente des verrous.
-            if parcel.driver_id != assigned or (
-                driver_id is not None and driver_id != assigned
-            ):
+            if parcel.driver_id != assigned:
+                if actor is not None:
+                    raise ParcelNotFoundError()
+                raise ConflictError()
+            if driver_id is not None and driver_id != assigned:
                 raise ConflictError()
             old = ParcelStatus(parcel.status)
             if old == target:
@@ -208,36 +272,47 @@ class ParcelService:
         return result
 
     def get_by_sender(
-        self, sender_id: int, **page: Unpack[ParcelPage]
+        self, sender_id: int, **page: Unpack[ParcelOptions]
     ) -> list[ParcelRead]:
         """Liste les envois d'un expéditeur."""
         return self.get_all(sender_id=sender_id, **page)
 
     def get_by_recipient(
-        self, recipient_id: int, **page: Unpack[ParcelPage]
+        self, recipient_id: int, **page: Unpack[ParcelOptions]
     ) -> list[ParcelRead]:
         """Liste les colis adressés au même destinataire."""
         return self.get_all(recipient_id=recipient_id, **page)
 
     def get_by_driver(
-        self, driver_id: int, **page: Unpack[ParcelPage]
+        self, driver_id: int, **page: Unpack[ParcelOptions]
     ) -> list[ParcelRead]:
         """Liste les colis affectés au livreur."""
         return self.get_all(driver_id=driver_id, **page)
 
-    def get_by_zone(self, zone_id: int, **page: Unpack[ParcelPage]) -> list[ParcelRead]:
+    def get_by_zone(
+        self, zone_id: int, **page: Unpack[ParcelOptions]
+    ) -> list[ParcelRead]:
         """Liste les colis de la zone."""
         return self.get_all(zone_id=zone_id, **page)
 
     def get_by_status(
-        self, status: ParcelStatus, **page: Unpack[ParcelPage]
+        self, status: ParcelStatus, **page: Unpack[ParcelOptions]
     ) -> list[ParcelRead]:
         """Liste les colis à une étape donnée."""
         return self.get_all(status=status, **page)
 
-    def get_tracking(self, parcel_id: int) -> TrackingRead:
+    def get_tracking(
+        self, parcel_id: int, *, actor: ActorContext | None = None
+    ) -> TrackingRead:
         """Expose les étapes d'un colis visible sans données personnelles."""
-        self._require(parcel_id)
+        parcel = self._require(parcel_id)
+        if actor is not None:
+            if actor.role == Role.SENDER and actor.profile_id != parcel.sender_id:
+                raise ParcelNotFoundError()
+            if actor.role == Role.RECIPIENT and actor.profile_id != parcel.recipient_id:
+                raise ParcelNotFoundError()
+            if actor.role not in (Role.SENDER, Role.RECIPIENT, Role.MANAGER):
+                raise ForbiddenError()
         events = self.history.get_by_parcel_id(parcel_id)
         if not events:
             raise ConflictError()

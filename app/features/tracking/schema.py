@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.features.parcels.policy import ParcelStatus
 from app.shared.schema import Identifier
@@ -23,4 +23,10 @@ class TrackingStep(BaseModel):
 class TrackingRead(BaseModel):
     parcel_id: Identifier
     status: ParcelStatus
-    steps: list[TrackingStep]
+    steps: list[TrackingStep] = Field(min_length=1)
+
+
+class HistoryList(BaseModel):
+    """Journal intégral d'un colis, de sa création à sa livraison."""
+
+    items: list[HistoryRead] = Field(min_length=1, max_length=5)

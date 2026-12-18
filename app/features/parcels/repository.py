@@ -80,26 +80,22 @@ class ParcelRepository(EditableRepository[Parcel]):
     def get_by_id(
         self, entity_id: int, *, include_archived: bool = False
     ) -> Parcel | None:
-        query = self._query(
-            parcel_id=entity_id, include_archived=include_archived
-        )
+        query = self._query(parcel_id=entity_id, include_archived=include_archived)
         return self.session.scalar(query)
 
     def lock_by_id(
         self, parcel_id: int, *, include_archived: bool = False
     ) -> Parcel | None:
-        query = self._query(
-            parcel_id=parcel_id, include_archived=include_archived
-        )
+        query = self._query(parcel_id=parcel_id, include_archived=include_archived)
         return self._lock(query)
 
-    def exists(
-        self, parcel_id: int, *, include_archived: bool = False
-    ) -> bool:
-        query = self._query(
-            parcel_id=parcel_id, include_archived=include_archived
-        )
+    def exists(self, parcel_id: int, *, include_archived: bool = False) -> bool:
+        query = self._query(parcel_id=parcel_id, include_archived=include_archived)
         return self._exists(query)
+
+    def exists_for_contacts(self, sender_id: int, recipient_id: int) -> bool:
+        """Vérifie le lien entre deux fiches sans compter tous leurs envois."""
+        return self._exists(self._query(sender_id=sender_id, recipient_id=recipient_id))
 
     def search(
         self,
@@ -121,9 +117,7 @@ class ParcelRepository(EditableRepository[Parcel]):
 
     get_all = search
 
-    def count(
-        self, q: str | None = None, **filters: Unpack[ParcelFilters]
-    ) -> int:
+    def count(self, q: str | None = None, **filters: Unpack[ParcelFilters]) -> int:
         return self._count(self._query(q, **filters))
 
     def archive(self, parcel_id: int) -> Parcel | None:
@@ -151,14 +145,10 @@ class ParcelRepository(EditableRepository[Parcel]):
     ) -> list[Parcel]:
         return self.search(driver_id=driver_id, **page)
 
-    def get_by_zone_id(
-        self, zone_id: int, **page: Unpack[ParcelPage]
-    ) -> list[Parcel]:
+    def get_by_zone_id(self, zone_id: int, **page: Unpack[ParcelPage]) -> list[Parcel]:
         return self.search(zone_id=zone_id, **page)
 
-    def get_by_status(
-        self, status: str, **page: Unpack[ParcelPage]
-    ) -> list[Parcel]:
+    def get_by_status(self, status: str, **page: Unpack[ParcelPage]) -> list[Parcel]:
         return self.search(status=status, **page)
 
     def get_by_priority(
@@ -171,21 +161,15 @@ class ParcelRepository(EditableRepository[Parcel]):
     ) -> list[Parcel]:
         return self.search(destination_city=destination_city, **page)
 
-    def count_by_status(
-        self, status: str, *, include_archived: bool = False
-    ) -> int:
+    def count_by_status(self, status: str, *, include_archived: bool = False) -> int:
         return self.count(status=status, include_archived=include_archived)
 
     def count_by_driver_id(
         self, driver_id: int, *, include_archived: bool = False
     ) -> int:
-        return self.count(
-            driver_id=driver_id, include_archived=include_archived
-        )
+        return self.count(driver_id=driver_id, include_archived=include_archived)
 
     def count_by_sender_id(
         self, sender_id: int, *, include_archived: bool = False
     ) -> int:
-        return self.count(
-            sender_id=sender_id, include_archived=include_archived
-        )
+        return self.count(sender_id=sender_id, include_archived=include_archived)

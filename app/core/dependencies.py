@@ -1,19 +1,23 @@
 """Assemblage des services avec la session de la requête."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
 import httpx
 from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import LLMSettings, get_llm_settings
 from app.core.database import get_db
+from app.core.errors import ForbiddenError, UnauthorizedError
+from app.core.identity import ActorContext, Role
 from app.features.chatbot.client import LLMClient
 from app.features.chatbot.service import ChatbotService
 from app.features.drivers.repository import DriverRepository
 from app.features.drivers.service import DriverService
 from app.features.notifications.repository import NotificationRepository
+from app.features.notifications.service import NotificationService
 from app.features.parcels.repository import ParcelRepository
 from app.features.parcels.service import ParcelService
 from app.features.recipients.repository import RecipientRepository
@@ -26,6 +30,40 @@ from app.features.zones.repository import ZoneRepository
 from app.features.zones.service import ZoneService
 
 Database = Annotated[Session, Depends(get_db)]
+
+bearer = HTTPBearer(
+    scheme_name="bearerAuth",
+    auto_error=False,
+    description="Accès fermé tant qu'aucun fournisseur d'identité vérifiée n'est raccordé.",
+)
+
+
+def get_current_actor(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> ActorContext:
+    """Refuse tout jeton sans vérificateur de confiance configuré."""
+    raise UnauthorizedError()
+
+
+def require_roles(*allowed: Role) -> Callable[[ActorContext], ActorContext]:
+    """Restreint l'opération aux rôles admis par le contrat."""
+
+    def check(
+        actor: Annotated[ActorContext, Depends(get_current_actor)],
+    ) -> ActorContext:
+        if actor.role not in allowed:
+            raise ForbiddenError()
+        return actor
+
+    return check
+
+
+manager_only = Depends(require_roles(Role.MANAGER))
+
+
+def get_notification_service(db: Database) -> NotificationService:
+    """Construit le service de consultation des notifications."""
+    return NotificationService(NotificationRepository(db))
 
 
 def get_zone_service(db: Database) -> ZoneService:

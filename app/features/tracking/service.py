@@ -58,10 +58,11 @@ class StatusHistoryService:
         direction: Direction = "asc",
     ) -> list[HistoryRead]:
         """Consulte le journal détaillé, même après archivage."""
-        self._check_parcel(parcel_id)
         rows = self.repository.get_by_parcel_id(
             parcel_id, limit=limit, offset=offset, direction=direction
         )
+        if not rows:
+            self._check_parcel(parcel_id)
         return [to_read(row) for row in rows]
 
     def get_last_status(self, parcel_id: int) -> HistoryRead | None:

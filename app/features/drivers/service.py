@@ -9,7 +9,13 @@ from app.core.logging import get_logger
 from app.features.drivers.mapper import to_read
 from app.features.drivers.model import Driver
 from app.features.drivers.repository import DriverRepository
-from app.features.drivers.schema import DriverCreate, DriverPatch, DriverRead
+from app.features.drivers.schema import (
+    DriverCreate,
+    DriverPage,
+    DriverParams,
+    DriverPatch,
+    DriverRead,
+)
 from app.features.tracking.repository import StatusHistoryRepository
 from app.features.zones.repository import ZoneRepository
 from app.shared.base_repository import PageOptions
@@ -65,6 +71,12 @@ class DriverService:
     def get_all(self, **options: Unpack[DriverQuery]) -> list[DriverRead]:
         """Recherche les livreurs selon les filtres demandés."""
         return [to_read(row) for row in self.drivers.get_all(**options)]
+
+    def get_page(self, params: DriverParams) -> DriverPage:
+        """Applique les mêmes filtres aux résultats et au total."""
+        filters = params.filters()
+        items = self.get_all(**filters, **params.options())
+        return DriverPage.build(params, items, lambda: self.drivers.count(**filters))
 
     def get_by_zone(
         self, zone_id: int, **page: Unpack[PageOptions]

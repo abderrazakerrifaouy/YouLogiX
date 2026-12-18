@@ -17,6 +17,7 @@ class InputSchema(BaseModel):
 class PatchSchema(InputSchema):
     """Distingue un champ omis d'une valeur nulle explicite."""
 
+    model_config = ConfigDict(json_schema_extra={"minProperties": 1})
     nullable: ClassVar[frozenset[str]] = frozenset()
 
     @model_validator(mode="after")
