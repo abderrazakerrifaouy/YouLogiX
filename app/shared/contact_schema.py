@@ -2,14 +2,26 @@
 
 from typing import Annotated
 
-from pydantic import EmailStr, Field
+from email_validator import validate_email
+from pydantic import EmailStr, Field, ValidatorFunctionWrapHandler, WrapValidator
 from pydantic.json_schema import SkipJsonSchema
 
 from app.shared.base_repository import PageOptions
 from app.shared.schema import InputSchema, Name, PatchSchema, Phone
 
 Address = Annotated[str, Field(min_length=1, max_length=250)]
-Email = Annotated[EmailStr, Field(max_length=254)]
+
+
+def _contact_email(value: object, validate: ValidatorFunctionWrapHandler) -> str:
+    """Les comptes de démo en .test doivent aussi être lisibles et recherchables."""
+    if isinstance(value, str) and value.lower().endswith(".test"):
+        return validate_email(
+            value, check_deliverability=False, test_environment=True
+        ).normalized
+    return validate(value)
+
+
+Email = Annotated[EmailStr, WrapValidator(_contact_email), Field(max_length=254)]
 
 
 class ContactCreate(InputSchema):

@@ -1,5 +1,16 @@
 from app.features.tracking.model import StatusHistory
-from app.features.tracking.schema import HistoryRead, TrackingRead, TrackingStep
+from app.features.tracking.schema import (
+    HistoryRead,
+    PublicParcelStatus,
+    TrackingRead,
+    TrackingStep,
+)
+
+
+def to_public_status(event: StatusHistory, city: str) -> PublicParcelStatus:
+    return PublicParcelStatus(
+        status=event.new_status, last_updated_at=event.changed_at, destination_city=city
+    )
 
 
 def to_read(event: StatusHistory) -> HistoryRead:

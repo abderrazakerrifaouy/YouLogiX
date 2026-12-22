@@ -6,10 +6,10 @@ from app.core.errors import (
 from app.features.parcels.model import Parcel
 from app.features.parcels.policy import ParcelStatus, check_transition
 from app.features.parcels.repository import ParcelRepository
-from app.features.tracking.mapper import to_read
+from app.features.tracking.mapper import to_public_status, to_read
 from app.features.tracking.model import StatusHistory
 from app.features.tracking.repository import StatusHistoryRepository
-from app.features.tracking.schema import HistoryRead
+from app.features.tracking.schema import HistoryRead, PublicParcelStatus
 from app.shared.base_repository import Direction
 from app.shared.transaction import shared_session
 
@@ -48,6 +48,15 @@ class StatusHistoryService:
     def _check_parcel(self, parcel_id: int) -> None:
         if not self.parcels.exists(parcel_id, include_archived=True):
             raise ParcelNotFoundError()
+
+    def get_public_status(self, parcel_id: int) -> PublicParcelStatus:
+        parcel = self.parcels.get_by_id(parcel_id)
+        if parcel is None:
+            raise ParcelNotFoundError()
+        event = self.repository.get_latest_status(parcel_id)
+        if event is None:
+            raise ParcelNotFoundError()
+        return to_public_status(event, parcel.destination_city)
 
     def get_by_parcel_id(
         self,

@@ -71,6 +71,12 @@ async def test_delivery_from_creation_to_read_receipt(
     assert len(initial) == 1
     assert initial[0]["new_status"] == "created"
     assert initial[0]["old_status"] is initial[0]["driver_id"] is None
+    public = f"public/colis/{key}/statut"
+    assert (await api.get(public)).json() == {
+        "status": "created",
+        "last_updated_at": initial[0]["changed_at"],
+        "destination_city": "Safi",
+    }
     for change in (
         {"status": "delivered"},
         {"driver_id": driver},
@@ -136,7 +142,12 @@ async def test_delivery_from_creation_to_read_receipt(
     ]
     assert (await api.patch(url, json={"description": "Correction"})).status_code == 409
     assert (await api.delete(assignment)).status_code == 409
-    as_role(Role.RECIPIENT, recipient)
+    assert (await api.get(public)).json() == {
+        "status": "delivered",
+        "last_updated_at": history[-1]["changed_at"],
+        "destination_city": "Safi",
+    }
+    as_role(Role.SENDER, sender)
     tracking = await api.get(f"{url}/tracking")
     assert tracking.json() == {
         "parcel_id": key,
@@ -147,7 +158,6 @@ async def test_delivery_from_creation_to_read_receipt(
         ],
     }
 
-    as_role(Role.SENDER, sender)
     response = await api.get(
         "notifications?unread=true&size=2&sort=created_at&direction=asc"
     )

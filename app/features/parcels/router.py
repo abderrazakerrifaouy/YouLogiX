@@ -7,17 +7,23 @@ from app.core.dependencies import get_parcel_service, manager_only, require_role
 from app.core.identity import ActorContext, Role
 from app.features.parcels.schema import (
     Assignment,
+    DriverParcelRead,
     ParcelCreate,
     ParcelPage,
     ParcelParams,
     ParcelPatch,
     ParcelRead,
+    SenderParcelRead,
     StatusChange,
+    VisibleParcel,
 )
 from app.features.parcels.service import ParcelService
 
 router = APIRouter(prefix="/parcels", tags=["Parcels"], responses=PROTECTED)
 Service = Annotated[ParcelService, Depends(get_parcel_service)]
+Reader = Annotated[
+    ActorContext, Depends(require_roles(Role.MANAGER, Role.SENDER, Role.DRIVER))
+]
 
 
 @router.get(
@@ -29,15 +35,12 @@ Service = Annotated[ParcelService, Depends(get_parcel_service)]
     summary="Lister les colis visibles",
     description=(
         "Le gestionnaire voit tous les colis actifs ou livrés. L’expéditeur voit ses "
-        "envois, le destinataire ses réceptions et le livreur ses affectations. "
+        "envois et le livreur ses affectations. "
         "Les filtres se cumulent sur ce périmètre."
     ),
 )
 def list_parcels(
-    actor: Annotated[
-        ActorContext,
-        Depends(require_roles(Role.MANAGER, Role.SENDER, Role.RECIPIENT, Role.DRIVER)),
-    ],
+    actor: Reader,
     params: Annotated[ParcelParams, Query()],
     service: Service,
 ) -> ParcelPage:
@@ -47,7 +50,7 @@ def list_parcels(
 
 @router.post(
     "",
-    response_model=ParcelRead,
+    response_model=ParcelRead | SenderParcelRead,
     status_code=201,
     response_description="Envoi et historique initial enregistrés.",
     responses=WRITE,
@@ -96,25 +99,24 @@ def create_parcel(
         ),
     ],
     service: Service,
-) -> ParcelRead:
+) -> VisibleParcel:
     """Crée une expédition selon le profil vérifié."""
     return service.create(data, actor=actor)
 
 
 @router.get(
     "/{id}",
-    response_model=ParcelRead,
+    response_model=VisibleParcel,
     status_code=200,
     response_description="Fiche du colis.",
     responses=DETAIL,
-    dependencies=[manager_only],
     operation_id="get_parcels_by_id",
     summary="Consulter un colis",
-    description="Fiche logistique complète d’un colis non archivé, réservée au gestionnaire.",
+    description="Le gestionnaire voit la fiche complète. L’expéditeur voit ses envois sans identifiant du livreur. Le livreur voit ses affectations sans identifiants des contacts.",
 )
-def get_parcel(parcel_id: ResourceId, service: Service) -> ParcelRead:
+def get_parcel(actor: Reader, parcel_id: ResourceId, service: Service) -> VisibleParcel:
     """Consulte la fiche du colis."""
-    return service.get_by_id(parcel_id)
+    return service.get_by_id(parcel_id, actor=actor)
 
 
 @router.patch(
@@ -193,7 +195,7 @@ def unassign_driver(parcel_id: ResourceId, service: Service) -> Response:
 
 @router.patch(
     "/{id}/status",
-    response_model=ParcelRead,
+    response_model=DriverParcelRead,
     status_code=200,
     response_description="Statut courant du colis.",
     responses=WRITE,
@@ -210,6 +212,6 @@ def change_status(
     parcel_id: ResourceId,
     data: StatusChange,
     service: Service,
-) -> ParcelRead:
+) -> VisibleParcel:
     """Applique la transition au nom du livreur vérifié."""
     return service.change_status(parcel_id, data.status, actor=actor)

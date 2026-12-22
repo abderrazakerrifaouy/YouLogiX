@@ -11,7 +11,6 @@ class Role(StrEnum):
     MANAGER = "manager"
     DRIVER = "driver"
     SENDER = "sender"
-    RECIPIENT = "recipient"
 
 
 class ActorContext(BaseModel):

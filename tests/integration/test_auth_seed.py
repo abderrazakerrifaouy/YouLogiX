@@ -1,4 +1,4 @@
-"""Vrais JWT et services sur PostgreSQL. Aucune substitution de dépendance FastAPI."""
+"""Vrais JWT et services sur PostgreSQL. Seul le fournisseur LLM est simulé."""
 
 from collections import Counter, defaultdict
 from collections.abc import AsyncIterator, Iterator
@@ -10,13 +10,17 @@ from typing import Any
 import httpx
 import jwt
 import pytest
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, Engine, delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import database
 from app.core.config import get_jwt_settings
-from app.core.dependencies import get_auth_service
+from app.core.dependencies import get_auth_service, get_llm_client
 from app.core.errors import UserAlreadyExistsError
 from app.core.identity import Role
 from app.core.models import (
@@ -30,6 +34,7 @@ from app.core.models import (
     Zone,
 )
 from app.features.auth.schema import UserCreate
+from app.features.chatbot.client import LLMClient
 from app.features.parcels.policy import ParcelStatus, Priority
 from app.main import app
 from app.seeds.seed import ACCOUNTS, ZONES, SeedSettings, seed
@@ -109,7 +114,7 @@ def test_seed_contents_and_idempotence(
         ]
 
     rows = snapshot()
-    assert list(map(len, rows)) == [10, 20, 30, 10, 100, 300, 200, 8]
+    assert list(map(len, rows)) == [10, 20, 30, 10, 100, 300, 200, 6]
     assert not seed(conn, settings)
     assert rows == snapshot()
     zones, senders, recipients, drivers, parcels, events, notices, users = rows
@@ -283,6 +288,7 @@ async def test_token_validation_and_database_role(
     assert set(claims) == {"iat", "exp", "sub", "role", "jti", "ver"}
     invalid = [
         "malformed",
+        jwt.encode({**claims, "role": "recipient"}, key),
         jwt.encode(claims, token_hex(32)),
         jwt.encode(claims, key, algorithm="HS384"),
         jwt.encode({**claims, "iat": 1, "exp": 2}, key),
@@ -316,7 +322,7 @@ async def test_token_validation_and_database_role(
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("name", ["sender", "recipient", "driver"])
+@pytest.mark.parametrize("name", ["sender", "driver"])
 async def test_scoped_jwt_access(
     http: httpx.AsyncClient, settings: SeedSettings, name: str
 ) -> None:
@@ -329,13 +335,24 @@ async def test_scoped_jwt_access(
     assert len(page["items"]) == page["total"] > 0
     assert {p[field] for p in page["items"]} == {current["profile_id"]}
     assert {p["status"] for p in page["items"]} == set(ParcelStatus)
+    for index in (1, 2, page["total"] + 1):
+        result = (await http.get(f"parcels?size=1&page={index}")).json()
+        assert result["total"] == page["total"]
+        assert result["items"] == page["items"][index - 1 : index]
+    filtered = (await http.get("parcels?status=created&size=1")).json()
+    assert filtered["total"] == sum(p["status"] == "created" for p in page["items"])
     for query in (f"{field}={other['profile_id']}", f"parcel_id={foreign_id}"):
         empty = (await http.get("parcels?" + query)).json()
         assert not empty["items"] and empty["total"] == 0
     assert (await http.get("recipients")).status_code == 403
     assert (await http.get(f"parcels/{foreign_id}/history")).status_code == 403
     own_id = next(p["id"] for p in page["items"] if p["status"] == "created")
+    assert (await http.get(f"parcels/{foreign_id}")).status_code == 404
+    detail = await http.get(f"parcels/{own_id}")
+    assert detail.status_code == 200
+    assert detail.json() == next(p for p in page["items"] if p["id"] == own_id)
     if name == "driver":
+        assert not {"sender_id", "recipient_id"} & detail.json().keys()
         step = {"status": "collected"}
         assert (
             await http.patch(f"parcels/{foreign_id}/status", json=step)
@@ -344,6 +361,7 @@ async def test_scoped_jwt_access(
             await http.patch(f"parcels/{own_id}/status", json=step)
         ).status_code == 200
     else:
+        assert "driver_id" not in detail.json()
         assert (await http.get(f"parcels/{foreign_id}/tracking")).status_code == 404
         assert (await http.get(f"parcels/{own_id}/tracking")).status_code == 200
 
@@ -354,6 +372,8 @@ async def test_shared_delivery_and_private_notifications(
 ) -> None:
     await login(http, settings, "manager")
     assert (await http.get("parcels")).json()["total"] == 100
+    driver_id = (await login(http, settings, "driver"))["user"]["profile_id"]
+    assert (await http.get("notifications")).status_code == 403
     await login(http, settings, "sender")
     parcel = (await http.get("parcels?status=delivered")).json()["items"][0]
     route = f"parcels/{parcel['id']}"
@@ -366,10 +386,210 @@ async def test_shared_delivery_and_private_notifications(
     assert (await http.patch(mark)).status_code == 404
     await login(http, settings, "sender")
     assert (await http.patch(mark)).json()["read_at"]
-    for name in ("driver", "recipient"):
-        profile = (await login(http, settings, name))["user"]["profile_id"]
-        assert profile == parcel[name + "_id"]
-        assert (await http.get("notifications")).status_code == 403
     assert (await http.get(f"{route}/tracking")).status_code == 200
     await login(http, settings, "manager")
+    assert (await http.get(route)).json()["driver_id"] == driver_id
     assert len((await http.get(f"{route}/history")).json()["items"]) == 5
+
+
+@pytest.mark.anyio
+async def test_manage_driver_account_and_revoke_tokens(
+    http: httpx.AsyncClient, settings: SeedSettings, conn: Connection
+) -> None:
+    await login(http, settings, "manager")
+    zone_id = conn.scalar(select(Zone.id))
+    driver = await http.post(
+        "drivers",
+        json={
+            "first_name": "Nour",
+            "last_name": "Exemple",
+            "phone": "01",
+            "vehicle": "Vélo",
+            "zone_id": zone_id,
+        },
+    )
+    assert driver.status_code == 201
+    driver_id = driver.json()["id"]
+    path = f"drivers/{driver_id}/account"
+    data = {"email": "newdriver@example.org", "password": token_hex(16)}
+    assert (await http.post("drivers/999999/account", json=data)).status_code == 404
+    assert (await http.patch(path, json={"is_active": False})).status_code == 404
+    for extra in ({"role": "manager"}, {"driver_id": driver_id}, {"is_active": False}):
+        assert (await http.post(path, json={**data, **extra})).status_code == 422
+    assert (
+        await http.post(path, json={**data, "email": "sender@youlogix.test"})
+    ).status_code == 409
+    created = await http.post(path, json=data)
+    assert created.status_code == 201
+    account = created.json()
+    assert account == {
+        "id": account["id"],
+        "role": "driver",
+        "profile_id": driver_id,
+        "is_active": True,
+        "email": data["email"],
+    }
+    assert (
+        await http.post(path, json={**data, "email": "other@example.org"})
+    ).status_code == 409
+    assert (await http.patch(path, json={"is_active": "false"})).status_code == 422
+    assert (await http.delete(f"drivers/{driver_id}")).status_code == 409
+    signed = await http.post("auth/login", json=data)
+    assert signed.status_code == 200
+    old = {"Authorization": "Bearer " + signed.json()["access_token"]}
+    assert (await http.get("auth/me", headers=old)).status_code == 200
+    for active in (False, False, True):
+        response = await http.patch(path, json={"is_active": active})
+        assert response.json() == {**account, "is_active": active}
+        invalid = await http.get("auth/me", headers=old)
+        assert (
+            invalid.status_code == 401
+            and invalid.headers["WWW-Authenticate"] == "Bearer"
+        )
+        assert (await http.post("auth/login", json=data)).status_code == (
+            200 if active else 401
+        )
+    assert conn.scalar(select(User.token_version).where(User.id == account["id"])) == 1
+    await login(http, settings, "sender")
+    assert (await http.post(path, json=data)).status_code == 403
+    assert (await http.patch(path, json={"is_active": False})).status_code == 403
+
+
+@pytest.mark.anyio
+async def test_migrate_legacy_recipient_without_data_loss(
+    conn: Connection, http: httpx.AsyncClient, settings: SeedSettings
+) -> None:
+    # Rejoue le delta dans le savepoint du test, sans toucher à la version de la base.
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    revision = scripts.get_revision("b904dc72a18f")
+    assert revision is not None
+    recipient_id = conn.scalar(select(Parcel.recipient_id))
+    email = "recipient@youlogix.test"
+    sender = conn.execute(select(User).where(User.role == Role.SENDER)).first()
+    assert sender is not None
+    with Operations.context(MigrationContext.configure(conn)):
+        revision.module.downgrade()
+        old_id = conn.scalar(
+            insert(User)
+            .values(
+                email=email,
+                password_hash=sender.password_hash,
+                role="recipient",
+                recipient_id=recipient_id,
+                token_version=7,
+            )
+            .returning(User.id)
+        )
+        revision.module.upgrade()
+    with Session(bind=conn, join_transaction_mode="create_savepoint") as db:
+        legacy = db.get(User, old_id)
+        assert legacy is not None and legacy.role == "recipient"
+        assert not legacy.is_active and legacy.token_version == 8
+        assert (
+            legacy.recipient_id == recipient_id
+            and legacy.password_hash == sender.password_hash
+        )
+        assert db.get(Recipient, recipient_id) is not None
+    assert not seed(conn, settings)
+    with pytest.raises(IntegrityError), conn.begin_nested():
+        conn.execute(update(User).where(User.id == old_id).values(is_active=True))
+    for active in (False, True):
+        with pytest.raises(IntegrityError), conn.begin_nested():
+            other = conn.scalar(
+                select(Recipient.id).where(Recipient.id != recipient_id)
+            )
+            conn.execute(
+                insert(User).values(
+                    email="other@example.org",
+                    role="recipient",
+                    password_hash=sender.password_hash,
+                    recipient_id=other,
+                    is_active=active,
+                )
+            )
+    denied = await http.post(
+        "auth/login", json={**credentials(settings, "sender"), "email": email}
+    )
+    assert denied.status_code == 401 and denied.headers["WWW-Authenticate"] == "Bearer"
+    data = await login(http, settings, "sender")
+    key = get_jwt_settings().secret_key.get_secret_value()
+    claims = jwt.decode(data["access_token"], key, algorithms=["HS256"])
+    old = jwt.encode({**claims, "sub": str(old_id), "role": "recipient", "ver": 7}, key)
+    denied = await http.get("parcels", headers={"Authorization": "Bearer " + old})
+    assert denied.status_code == 401 and denied.headers["WWW-Authenticate"] == "Bearer"
+
+
+@pytest.mark.anyio
+async def test_public_status_matches_every_event(
+    http: httpx.AsyncClient, settings: SeedSettings
+) -> None:
+    await login(http, settings, "driver")
+    driver_token = http.headers.pop("Authorization")
+    await login(http, settings, "manager")
+    manager_token = http.headers.pop("Authorization")
+    manager = {"Authorization": manager_token}
+    driver = {"Authorization": driver_token}
+    selected = await http.get("parcels?status=created&size=1", headers=driver)
+    item = selected.json()["items"][0]
+    route = f"parcels/{item['id']}"
+    public = f"public/colis/{item['id']}/statut"
+    assert (await http.get("public/colis/999999/statut")).status_code == 404
+    for suffix in ("", "/tracking", "/history"):
+        private = await http.get(route + suffix)
+        assert (
+            private.status_code == 401
+            and private.headers["WWW-Authenticate"] == "Bearer"
+        )
+    for index, status in enumerate(ParcelStatus, 1):
+        if status != ParcelStatus.CREATED:
+            step = await http.patch(
+                f"{route}/status", json={"status": status}, headers=driver
+            )
+            assert step.status_code == 200
+            assert not {"sender_id", "recipient_id"} & step.json().keys()
+        journal = (await http.get(f"{route}/history", headers=manager)).json()["items"]
+        assert len(journal) == index and journal[-1]["new_status"] == status
+        response = await http.get(public)
+        assert (
+            response.status_code == 200
+            and "Authorization" not in response.request.headers
+        )
+        assert response.json() == {
+            "status": status,
+            "last_updated_at": journal[-1]["changed_at"],
+            "destination_city": item["destination_city"],
+        }
+    await login(http, settings, "sender")
+    notes = (await http.get("notifications?size=100")).json()["items"]
+    assert sum(n["parcel_id"] == item["id"] for n in notes) == 4
+
+
+@pytest.mark.anyio
+async def test_chatbot_as_visitor_and_all_roles(
+    http: httpx.AsyncClient, settings: SeedSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert "Authorization" not in request.headers
+        assert b"PERSONNE" not in request.content
+        calls.append(request.url.path)
+        message = {"role": "assistant", "content": "Le livreur transporte le colis."}
+        return httpx.Response(200, json={"choices": [{"message": message}]})
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(respond), base_url="http://llm:8000"
+    ) as provider:
+        monkeypatch.setitem(
+            app.dependency_overrides,
+            get_llm_client,
+            lambda: LLMClient(provider, "support"),
+        )
+        for name in (None, "sender", "driver", "manager"):
+            if name:
+                await login(http, settings, name)
+            reply = await http.post(
+                "chatbot", json={"question": "En transit pour PERSONNE ?"}
+            )
+            assert reply.status_code == 200
+        assert calls == ["/v1/chat/completions"] * 4

@@ -19,3 +19,6 @@ class UserRepository(EditableRepository[User]):
 
     def lock_by_id(self, user_id: int) -> User | None:
         return self._lock(select(User).where(User.id == user_id))
+
+    def lock_by_driver_id(self, driver_id: int) -> User | None:
+        return self._lock(select(User).where(User.driver_id == driver_id))

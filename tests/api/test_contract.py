@@ -15,11 +15,18 @@ from app.main import app
 pytestmark = pytest.mark.anyio
 CONTRACT = Path(__file__).parents[2] / "docs/system_design/lld/openapi.json"
 REFERENCE = json.loads(CONTRACT.read_text(encoding="utf-8"))
+PUBLIC = {
+    ("get", "/health"),
+    ("post", "/auth/register"),
+    ("post", "/auth/login"),
+    ("get", "/public/colis/{id}/statut"),
+    ("post", "/chatbot"),
+}
 OPERATIONS = [
     (method, path)
     for path, group in REFERENCE["paths"].items()
     for method in group
-    if path not in ("/health", "/auth/login")
+    if (method, path) not in PUBLIC
 ]
 
 
@@ -49,12 +56,32 @@ async def test_openapi_contract(client: httpx.AsyncClient) -> None:
     spec = response.json()
     prefix = REFERENCE["servers"][0]["url"]
     paths = spec["paths"]
-    assert len(paths) == 21
+    expected_ids = {
+        (prefix + path, method): operation["operationId"]
+        for path, group in REFERENCE["paths"].items()
+        for method, operation in group.items()
+    }
+    assert {
+        (path, method): operation["operationId"]
+        for path, group in paths.items()
+        for method, operation in group.items()
+    } == expected_ids
+    assert {
+        (method, path.removeprefix(prefix))
+        for path, group in paths.items()
+        for method, operation in group.items()
+        if not operation.get("security", spec.get("security"))
+    } == PUBLIC
     assert spec["components"]["securitySchemes"]["bearerAuth"]["bearerFormat"] == "JWT"
     assert set(paths) == {prefix + path for path in REFERENCE["paths"]}
     routes = list(declared_routes(app.routes))
-    assert len(routes) == len({r.operation_id for r in routes}) == 37
-    assert sum(map(len, paths.values())) == 37
+    assert len(routes) == len({r.operation_id for r in routes}) == len(expected_ids)
+    assert {r.operation_id for r in routes} == set(expected_ids.values())
+    assert (
+        spec["components"]["schemas"]["Role"]["enum"]
+        == ["manager", "driver", "sender"]
+        == REFERENCE["components"]["schemas"]["UserRead"]["properties"]["role"]["enum"]
+    )
     assert [tag["name"] for tag in spec["tags"]] == [
         "Health",
         "Authentication",
@@ -140,7 +167,8 @@ async def test_protected_routes_deny_unverified_identity(
     [
         (method, path)
         for method, path in OPERATIONS
-        if not path.startswith("/auth/") and (method, path) != ("get", "/parcels")
+        if not path.startswith("/auth/")
+        and (method, path) not in {("get", "/parcels"), ("get", "/parcels/{id}")}
     ],
 )
 async def test_unauthorized_role_never_reaches_the_database(
@@ -149,10 +177,7 @@ async def test_unauthorized_role_never_reaches_the_database(
     method: str,
     path: str,
 ) -> None:
-    # Un destinataire peut suivre son colis et interroger le support.
-    wrong_role = (
-        Role.DRIVER if path.endswith(("/tracking", "/chatbot")) else Role.RECIPIENT
-    )
+    wrong_role = Role.SENDER if path.endswith("/status") else Role.DRIVER
     as_role(wrong_role, 1)
     response = await client.request(method, path.format(id=1).lstrip("/"))
     assert response.status_code == 403

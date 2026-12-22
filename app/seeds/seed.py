@@ -112,7 +112,6 @@ class SeedSettings(BaseSettings):
     seed_manager_password: NewPassword
     seed_driver_password: NewPassword
     seed_sender_password: NewPassword
-    seed_recipient_password: NewPassword
 
     @model_validator(mode="after")
     def require_permission(self) -> Self:
@@ -125,7 +124,6 @@ class SeedSettings(BaseSettings):
             Role.MANAGER: self.seed_manager_password,
             Role.DRIVER: self.seed_driver_password,
             Role.SENDER: self.seed_sender_password,
-            Role.RECIPIENT: self.seed_recipient_password,
         }[role]
 
 
@@ -260,7 +258,6 @@ def seed(connection: Connection, settings: SeedSettings) -> bool:
         ]
         profiles = {
             Role.SENDER: sender_ids,
-            Role.RECIPIENT: recipient_ids,
             Role.DRIVER: driver_ids,
         }
         auth = get_auth_service(db)
@@ -283,7 +280,7 @@ def main() -> None:
     except ValidationError:
         raise SystemExit(
             "Seed refusé. APP_ENV doit valoir development ou test, ALLOW_DEMO_SEED=true "
-            "et les quatre SEED_*_PASSWORD doivent contenir 12 à 256 caractères."
+            "et les trois SEED_*_PASSWORD doivent contenir 12 à 256 caractères."
         ) from None
     try:
         with get_engine().connect() as connection:

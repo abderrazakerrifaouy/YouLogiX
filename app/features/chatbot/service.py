@@ -15,8 +15,8 @@ from app.features.chatbot.schema import ChatQuestion, ChatReply
 logger = get_logger(__name__)
 
 TRACKING_REPLY = (
-    "Pour connaître la situation réelle d’un colis, consultez son suivi dans "
-    "YouLogiX. Ne communiquez pas vos coordonnées dans le chat."
+    "Pour le suivi réel, utilisez GET /api/v1/public/colis/{id}/statut "
+    "avec le numéro du colis. Ne communiquez pas vos coordonnées dans le chat."
 )
 
 # Le fournisseur ne reçoit que des questions génériques issues de ce catalogue.

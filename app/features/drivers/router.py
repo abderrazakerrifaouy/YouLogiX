@@ -3,7 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, Query, Response
 
 from app.core.api import DETAIL, PROTECTED, WRITE, ResourceId
-from app.core.dependencies import get_driver_service, manager_only
+from app.core.dependencies import get_auth_service, get_driver_service, manager_only
+from app.features.auth.schema import (
+    AccountCreate,
+    DriverAccountPatch,
+    DriverAccountRead,
+)
+from app.features.auth.service import AuthService
 from app.features.drivers.schema import (
     DriverCreate,
     DriverPage,
@@ -20,6 +26,36 @@ router = APIRouter(
     responses=PROTECTED,
 )
 Service = Annotated[DriverService, Depends(get_driver_service)]
+Accounts = Annotated[AuthService, Depends(get_auth_service)]
+
+
+@router.post(
+    "/{id}/account",
+    response_model=DriverAccountRead,
+    status_code=201,
+    responses=WRITE,
+    operation_id="create_driver_account",
+    summary="Créer un compte livreur",
+    description="Le gestionnaire associe un compte actif à une fiche livreur existante et sans compte.",
+)
+def create_driver_account(
+    driver_id: ResourceId, data: AccountCreate, service: Accounts
+) -> DriverAccountRead:
+    return service.create_driver_account(driver_id, data)
+
+
+@router.patch(
+    "/{id}/account",
+    response_model=DriverAccountRead,
+    responses=DETAIL,
+    operation_id="set_driver_active",
+    summary="Activer ou désactiver un compte livreur",
+    description="La désactivation révoque les jetons du livreur, même après réactivation.",
+)
+def set_driver_active(
+    driver_id: ResourceId, data: DriverAccountPatch, service: Accounts
+) -> DriverAccountRead:
+    return service.set_driver_active(driver_id, data.is_active)
 
 
 @router.get(

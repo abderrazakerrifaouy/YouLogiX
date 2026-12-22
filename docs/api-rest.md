@@ -2,21 +2,28 @@
 
 ## API et authentification JWT
 
-| Module | Endpoints prévus | Implémentés | Testés | Statut |
-| --- | ---: | ---: | ---: | --- |
-| Health | 1 | 1 | 1 | Public |
-| Authentication | 3 | 3 | 3 | Connexion, profil, mot de passe |
-| Zones | 5 | 5 | 5 | Validé |
-| Senders | 5 | 5 | 5 | Validé |
-| Recipients | 5 | 5 | 5 | Validé |
-| Drivers | 5 | 5 | 5 | Validé |
-| Parcels | 8 | 8 | 8 | Validé |
-| Tracking | 2 | 2 | 2 | Validé |
-| Notifications | 2 | 2 | 2 | Validé |
-| Chatbot | 1 | 1 | 1 | Validé avec simulation et modèle local |
-| **Total** | **37** | **37** | **37** | **21 chemins** |
+Les droits et le catalogue à jour figurent dans le [contrat REST](system_design/lld/api_design.md). Le test `tests/api/test_contract.py` compare le routage, les identifiants des opérations, leur sécurité et les schémas avec [OpenAPI](system_design/lld/openapi.json). La base détermine le rôle et le profil courant. Voir le [guide de configuration](../README.md) pour les variables, les comptes de test et la matrice des droits.
 
-Les 35 opérations protégées exigent un JWT. La base détermine le rôle et le profil courant. Voir le [guide de configuration](../README.md) pour les variables, les comptes de test et la matrice des droits.
+## Fichiers de la partie 2
+
+| Dossier | Fichiers modifiés ou ajoutés |
+|---|---|
+| Racine | `.coveragerc`, `.dockerignore`, `.env.example`, `.gitignore`, `compose.yaml`, `compose.test.yaml`, `requirements.txt`, `README.md`, `DOCKER.md` |
+| `alembic/versions/` | `b904dc72a18f_retire_recipient_accounts.py` après `75c841fbdb62` |
+| `app/` | `main.py`, `core/dependencies.py`, `core/identity.py`, `shared/contact_schema.py`, `seeds/seed.py` |
+| `app/features/auth/` | `mapper.py`, `model.py`, `repository.py`, `router.py`, `schema.py`, `service.py` |
+| `app/features/chatbot/` | `router.py`, `service.py` |
+| `app/features/drivers/` | `router.py` |
+| `app/features/parcels/` | `mapper.py`, `repository.py`, `router.py`, `schema.py`, `service.py` |
+| `app/features/tracking/` | `mapper.py`, `router.py`, `schema.py`, `service.py` |
+| `docker/api/` | `Dockerfile` |
+| `docs/` | `api-rest.md`, `system_design/lld/api_design.md`, `system_design/lld/openapi.json` |
+| `scripts/` | `test-api.ps1`, `test-compose.ps1` |
+| `tests/api/` | `test_contract.py`, `test_support.py` |
+| `tests/integration/` | `test_auth_seed.py`, `api/test_delivery.py`, `api/test_registration.py`, `api/test_visibility.py` |
+| `tests/unit/` | `test_auth.py`, `services/test_parcel_rules.py` |
+
+Le rapport de couverture est généré localement dans `htmlcov/index.html`. La [vérification Docker](../DOCKER.md#vérification-isolée) reconstruit l’image, vérifie les migrations et contrôle que le premier événement du colis est conservé après recréation de l’API.
 
 ## Démarrage dans PowerShell
 
@@ -52,7 +59,7 @@ Choisir une commande selon le contrôle voulu.
 | ` .\scripts\test-api.ps1 -Demo` | Rejoue la livraison en HTTP avec les journaux et les assertions. |
 | ` .\scripts\test-api.ps1 -Swagger` | Lance le [Swagger de test](http://127.0.0.1:8010/docs) sur la boucle locale. |
 
-Chaque exécution crée une base provisoire sans volume du projet et lui applique les migrations. Le mode Swagger utilise le seed et la connexion réelle avec une clé JWT propre à la session. Configurer les quatre mots de passe de démonstration, `APP_ENV=test` et `ALLOW_DEMO_SEED=true`. Le terminal n’affiche aucun jeton. Arrêter avec Ctrl+C pour fermer la session et retirer le conteneur temporaire. Le chatbot interactif utilise le service local sur le port 8001.
+Chaque exécution crée une base provisoire sans volume du projet et lui applique les migrations. Le mode Swagger utilise le seed et la connexion réelle avec une clé JWT propre à la session. Configurer les trois mots de passe de démonstration, `APP_ENV=test` et `ALLOW_DEMO_SEED=true`. Le terminal n’affiche aucun jeton. Arrêter avec Ctrl+C pour fermer la session et retirer le conteneur temporaire. Le chatbot interactif utilise le service local sur le port 8001.
 
 ### Parcours manuel
 
@@ -70,7 +77,7 @@ Les mesures et fichiers ci-dessous concernent les 34 opérations initiales. Pour
 - Les filtres supplémentaires demandés sont `q`, `name` et `postal_code` pour les zones, `q`, `email` et `phone` pour les contacts, `q`, `first_name`, `last_name`, `phone`, `vehicle` et `zone_id` pour les livreurs, ainsi que `sender_id`, `recipient_id` et `driver_id` pour les colis. Le journal détaillé reste limité à cinq événements, sans pagination conformément au contrat.
 - Un expéditeur peut créer une fiche destinataire dans la transaction du colis ou réutiliser une fiche liée à ses envois non archivés. La correction générale d’un colis est limitée à l’état `created`. Les rôles interdits reçoivent 403 et les ressources hors périmètre 404. Les codes métier de l’enveloppe d’erreur restent ceux du dépôt.
 
-## Inventaire des fichiers
+## Inventaire de la livraison initiale
 
 **Créés**
 

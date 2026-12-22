@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "YouLogiX • API logistique",
-    "version": "1.0.0",
-    "description": "Gestion logistique de l’enregistrement d’un colis à sa remise au destinataire. Les listes sont paginées et les erreurs incluent un identifiant de requête.\n\nHealth et login sont publics. Exécuter POST /api/v1/auth/login, puis coller uniquement access_token dans **Authorize**. Un jeton absent ou invalide produit une erreur 401, un rôle interdit une erreur 403."
+    "version": "2.0.0",
+    "description": "Gestion logistique de l’enregistrement d’un colis à sa remise au destinataire. Les listes sont paginées et les erreurs incluent un identifiant de requête.\n\nAccès public à la santé, l’inscription expéditeur, la connexion, la consultation du statut et au chatbot. Exécuter POST /api/v1/auth/login, puis coller uniquement access_token dans **Authorize**. Un jeton absent ou invalide produit une erreur 401, un rôle interdit une erreur 403."
   },
   "servers": [
     {
@@ -2082,7 +2082,7 @@
           "parcels"
         ],
         "summary": "Enregistrer un envoi",
-        "description": "Accès proposé pour gestionnaire, expéditeur. US-01, US-15. ",
+        "description": "Le gestionnaire indique sender_id. L’expéditeur omet sender_id et priority. Fournir soit une fiche accessible avec recipient_id, soit les coordonnées du nouveau destinataire avec recipient. Le poids est exprimé en kilogrammes.",
         "operationId": "post_parcels",
         "responses": {
           "201": {
@@ -2090,7 +2090,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ParcelRead"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ParcelRead"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SenderParcelRead"
+                    }
+                  ],
+                  "title": "Response Post Parcels"
                 }
               }
             }
@@ -2181,7 +2189,7 @@
           "parcels"
         ],
         "summary": "Lister les colis visibles",
-        "description": "Le gestionnaire voit tous les colis actifs ou livrés. L’expéditeur voit ses envois, le destinataire ses réceptions et le livreur ses affectations. Les filtres se cumulent sur ce périmètre.",
+        "description": "Le gestionnaire voit tous les colis actifs ou livrés. L’expéditeur voit ses envois et le livreur ses affectations. Les filtres se cumulent sur ce périmètre.",
         "operationId": "get_parcels",
         "responses": {
           "200": {
@@ -2373,7 +2381,7 @@
           "parcels"
         ],
         "summary": "Consulter une fiche colis",
-        "description": "Accès proposé pour gestionnaire. US-16. ",
+        "description": "Le gestionnaire voit la fiche complète. L’expéditeur voit ses envois sans identifiant du livreur. Le livreur voit ses affectations sans identifiants des contacts.",
         "operationId": "get_parcels_by_id",
         "responses": {
           "200": {
@@ -2381,7 +2389,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ParcelRead"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ParcelRead"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SenderParcelRead"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DriverParcelRead"
+                    }
+                  ],
+                  "title": "Response Get Parcels By Id"
                 }
               }
             }
@@ -2873,7 +2892,7 @@
           "parcels"
         ],
         "summary": "Effectuer la transition autorisée",
-        "description": "Accès proposé pour livreur. US-10. ",
+        "description": "Seul le livreur affecté peut avancer d’une étape. Le parcours suit created → collected → in_stock → in_transit → delivered. Répéter le statut courant ne crée aucun événement supplémentaire.",
         "operationId": "patch_parcels_by_id_status",
         "responses": {
           "200": {
@@ -2881,7 +2900,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ParcelRead"
+                  "$ref": "#/components/schemas/DriverParcelRead"
                 }
               }
             }
@@ -2985,7 +3004,7 @@
           "parcels"
         ],
         "summary": "Lire les étapes visibles",
-        "description": "Accès proposé pour gestionnaire, expéditeur, destinataire. US-03, US-07. ",
+        "description": "Le gestionnaire et l’expéditeur de l’envoi voient les étapes horodatées sans les coordonnées des tiers.",
         "operationId": "get_parcels_by_id_tracking",
         "responses": {
           "200": {
@@ -3391,7 +3410,7 @@
           "chatbot"
         ],
         "summary": "Poser une question de support général",
-        "description": "Accès proposé pour expéditeur, destinataire. US-06, US-08. ",
+        "description": "Assistance générale accessible avec ou sans compte. Pour un statut réel, consulter GET /api/v1/public/colis/{id}/statut.",
         "operationId": "post_chatbot",
         "responses": {
           "200": {
@@ -3400,34 +3419,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChatReply"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Rôle non admis",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -3493,7 +3484,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/health": {
@@ -3722,6 +3714,356 @@
             "bearerAuth": []
           }
         ]
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Inscrire un expéditeur",
+        "description": "Crée ensemble une nouvelle fiche et son compte expéditeur. Se connecter ensuite via /auth/login.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l’état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres ou corps de requête invalides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/drivers/{id}/account": {
+      "post": {
+        "tags": [
+          "drivers"
+        ],
+        "summary": "Créer un compte livreur",
+        "description": "Le gestionnaire associe un compte actif à une fiche livreur existante et sans compte.",
+        "operationId": "create_driver_account",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverAccountRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Action interdite à ce rôle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres ou corps de requête invalides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource absente ou non visible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit avec l’état actuel de la ressource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "drivers"
+        ],
+        "summary": "Activer ou désactiver un compte livreur",
+        "description": "La désactivation révoque les jetons du livreur, même après réactivation.",
+        "operationId": "set_driver_active",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriverAccountPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverAccountRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Identifiants incorrects ou jeton absent, invalide ou expiré.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Action interdite à ce rôle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres ou corps de requête invalides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource absente ou non visible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/colis/{id}/statut": {
+      "get": {
+        "tags": [
+          "tracking"
+        ],
+        "summary": "Consulter le statut public",
+        "description": "Sans compte, retourne le dernier statut enregistré, sa date et la ville de destination.",
+        "operationId": "get_public_parcel_status",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicParcelStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource absente ou non visible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres ou corps de requête invalides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": []
       }
     }
   },
@@ -4563,7 +4905,17 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ParcelRead"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ParcelRead"
+                },
+                {
+                  "$ref": "#/components/schemas/SenderParcelRead"
+                },
+                {
+                  "$ref": "#/components/schemas/DriverParcelRead"
+                }
+              ]
             }
           },
           "page": {
@@ -4942,8 +5294,7 @@
             "enum": [
               "manager",
               "driver",
-              "sender",
-              "recipient"
+              "sender"
             ],
             "title": "Role"
           },
@@ -4975,6 +5326,321 @@
           "email"
         ],
         "title": "UserRead"
+      },
+      "AccountCreate": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 12,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "AccountCreate"
+      },
+      "RegisterRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 12,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          },
+          "first_name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "First Name"
+          },
+          "last_name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Last Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Phone"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 250,
+            "minLength": 1,
+            "title": "Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "first_name",
+          "last_name",
+          "phone",
+          "address"
+        ],
+        "title": "RegisterRequest"
+      },
+      "DriverAccountPatch": {
+        "properties": {
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "is_active"
+        ],
+        "title": "DriverAccountPatch"
+      },
+      "PublicParcelStatus": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "collected",
+              "in_stock",
+              "in_transit",
+              "delivered"
+            ]
+          },
+          "last_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Updated At"
+          },
+          "destination_city": {
+            "type": "string",
+            "title": "Destination City"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "last_updated_at",
+          "destination_city"
+        ],
+        "title": "PublicParcelStatus"
+      },
+      "DriverAccountRead": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "manager",
+              "driver",
+              "sender"
+            ],
+            "title": "Role"
+          },
+          "profile_id": {
+            "type": "integer",
+            "maximum": 9223372036854775807,
+            "title": "Profile Id",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "maximum": 9223372036854775807,
+            "title": "Id",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "profile_id",
+          "id",
+          "email",
+          "is_active"
+        ],
+        "title": "DriverAccountRead"
+      },
+      "SenderParcelRead": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "\\S"
+          },
+          "weight_kg": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 999999.999,
+            "multipleOf": 0.001
+          },
+          "zone_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "destination_city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "sender_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "recipient_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "collected",
+              "in_stock",
+              "in_transit",
+              "delivered"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "weight_kg",
+          "zone_id",
+          "destination_city",
+          "sender_id",
+          "recipient_id",
+          "priority",
+          "status",
+          "created_at"
+        ]
+      },
+      "DriverParcelRead": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "\\S"
+          },
+          "weight_kg": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 999999.999,
+            "multipleOf": 0.001
+          },
+          "zone_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "destination_city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "driver_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "collected",
+              "in_stock",
+              "in_transit",
+              "delivered"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "weight_kg",
+          "zone_id",
+          "destination_city",
+          "driver_id",
+          "priority",
+          "status",
+          "created_at"
+        ]
       }
     }
   }

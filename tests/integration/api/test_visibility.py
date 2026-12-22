@@ -75,10 +75,12 @@ async def test_scoped_lists_tracking_and_reassignment(
     assert (await api.get(f"parcels?parcel_id={second['id']}")).json()["items"] == []
     assert (await api.get(f"{route}/tracking")).status_code == 200
     assert (await api.get(f"parcels/{second['id']}/tracking")).status_code == 404
-    assert (await api.get(route)).status_code == 403
-    as_role(Role.RECIPIENT, other_recipient)
+    assert (await api.get(route)).status_code == 200
+    assert (await api.get(f"parcels/{second['id']}")).status_code == 404
+    as_role(Role.SENDER, other_sender)
     assert (await api.get(f"{route}/tracking")).status_code == 404
     as_role(Role.DRIVER, driver.id)
+    assert (await api.get(route)).status_code == 200
     assert (await api.get("parcels?size=1")).json()["items"][0]["id"] == key
     assert (await api.get(f"parcels?driver_id={other_driver}")).json()["total"] == 0
 
@@ -88,6 +90,7 @@ async def test_scoped_lists_tracking_and_reassignment(
     ).status_code == 200
     as_role(Role.DRIVER, driver.id)
     assert (await api.get("parcels")).json()["total"] == 0
+    assert (await api.get(route)).status_code == 404
     for status in ("created", "collected"):
         assert (
             await api.patch(f"{route}/status", json={"status": status})
@@ -206,6 +209,7 @@ async def test_unassignment_archive_and_notification_lookup(
         deleted = await api.delete(target)
         assert deleted.status_code == 204 and deleted.content == b""
     assert (await api.get(url)).status_code == 404
+    assert (await api.get(f"public/colis/{parcel_id}/statut")).status_code == 404
     assert (await api.get(f"{url}/tracking")).status_code == 404
     assert len((await api.get(f"{url}/history")).json()["items"]) == 1
     assert (await api.get("parcels")).json()["total"] == 0

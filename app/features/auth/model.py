@@ -4,7 +4,6 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.core.identity import Role
 
 
 class User(Base):
@@ -15,14 +14,8 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(sa.String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(sa.String(255))
-    role: Mapped[Role] = mapped_column(
-        sa.Enum(
-            Role,
-            native_enum=False,
-            values_callable=lambda roles: [r.value for r in roles],
-            validate_strings=True,
-        )
-    )
+    # Les lignes historiques « recipient » restent lisibles, hors des rôles JWT.
+    role: Mapped[str] = mapped_column(sa.String(9))
     is_active: Mapped[bool] = mapped_column(default=True, server_default=sa.true())
     token_version: Mapped[int] = mapped_column(default=0, server_default=sa.text("0"))
     sender_id: Mapped[int | None] = mapped_column(
@@ -47,6 +40,9 @@ class User(Base):
             "email <> '' AND email = lower(btrim(email))", name="ck_users_email"
         ),
         sa.CheckConstraint("token_version >= 0", name="ck_users_token_version"),
+        sa.CheckConstraint(
+            "role <> 'recipient' OR NOT is_active", name="ck_users_recipient_inactive"
+        ),
         sa.CheckConstraint(
             "(role = 'manager' AND sender_id IS NULL AND recipient_id IS NULL AND driver_id IS NULL) OR "
             "(role = 'sender' AND sender_id IS NOT NULL AND recipient_id IS NULL AND driver_id IS NULL) OR "

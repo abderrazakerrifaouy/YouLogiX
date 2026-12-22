@@ -43,7 +43,7 @@ try {
     } elseif ($Demo) {
         uv run python -m pytest -v -s tests/integration/api/test_delivery.py
     } else {
-        uv run python -m pytest -q --tb=short
+        uv run python -m pytest -q --tb=short -ra --cov --cov-config=.coveragerc --cov-report=term-missing --cov-report=html --cov-fail-under=80
     }
     if ($LASTEXITCODE -ne 0) { throw 'Echec de la session de test.' }
 } finally {

@@ -7,11 +7,14 @@ from pydantic import (
     ConfigDict,
     Field,
     SecretStr,
+    StrictBool,
+    field_validator,
     model_validator,
 )
 
 from app.core.identity import ActorContext, Role
-from app.shared.schema import Identifier
+from app.shared.contact_schema import Address
+from app.shared.schema import Identifier, Name, Phone
 
 
 def normalize_email(value: str) -> str:
@@ -57,12 +60,35 @@ class PasswordChange(BaseModel):
     new_password: NewPassword
 
 
-class UserCreate(BaseModel):
-    """Entrée interne uniquement, sans route d'inscription."""
-
+class AccountCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     email: Email
     password: NewPassword
+
+
+class RegisterRequest(AccountCreate):
+    first_name: Name
+    last_name: Name
+    phone: Phone
+    address: Address
+
+    @field_validator("first_name", "last_name", "phone", "address", mode="before")
+    @classmethod
+    def strip_contact(cls, value: object) -> object:
+        # Ne pas appliquer str_strip_whitespace au mot de passe.
+        if isinstance(value, str) and "\x00" in value:
+            raise ValueError("Caractère nul interdit.")
+        return value.strip() if isinstance(value, str) else value
+
+
+class DriverAccountPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    is_active: StrictBool
+
+
+class UserCreate(AccountCreate):
+    """Entrée interne uniquement, avec rôle et profil fournis par le serveur."""
+
     role: Role
     profile_id: Identifier | None = None
 
@@ -76,6 +102,10 @@ class UserCreate(BaseModel):
 class UserRead(ActorContext):
     id: Identifier
     email: str
+
+
+class DriverAccountRead(UserRead):
+    is_active: bool
 
 
 class LoginResponse(BaseModel):

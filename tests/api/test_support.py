@@ -1,10 +1,7 @@
-from collections.abc import Callable
-
 import httpx
 import pytest
 
 from app.core.dependencies import get_llm_client
-from app.core.identity import Role
 from app.features.chatbot.client import LLMClient
 from app.main import app
 
@@ -24,13 +21,11 @@ pytestmark = pytest.mark.anyio
 )
 async def test_support_route(
     client: httpx.AsyncClient,
-    as_role: Callable[[Role, int], None],
     monkeypatch: pytest.MonkeyPatch,
     case: str,
     status: int,
     code: str | None,
 ) -> None:
-    as_role(Role.SENDER, 10)
     answer = "Le colis est en cours de transport."
     calls: list[str] = []
 
@@ -67,6 +62,7 @@ async def test_support_route(
             assert "information privée" not in response.text
         else:
             assert response.json() == {"answer": answer}
-        as_role(Role.RECIPIENT, 31)
         local = await client.post("chatbot", json={"question": "Où est mon colis ?"})
         assert local.status_code == 200 and "suivi" in local.json()["answer"]
+        assert "/api/v1/public/colis/{id}/statut" in local.json()["answer"]
+        assert len(calls) == (0 if case == "empty" else 1)

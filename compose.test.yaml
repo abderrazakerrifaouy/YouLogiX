@@ -1,0 +1,21 @@
+# Complément réservé au projet temporaire créé par scripts/test-compose.ps1.
+services:
+  api:
+    volumes: !reset []
+    ports: !override ["127.0.0.1::8000"]
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+  db:
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+  pgadmin:
+    ports: !override ["127.0.0.1::80"]
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/pgadmin
+        tmpfs:
+          mode: 01777
+  llm:
+    ports: !reset []
+    restart: "no"
+volumes: !reset {}

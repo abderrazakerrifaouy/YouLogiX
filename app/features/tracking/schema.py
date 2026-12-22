@@ -1,9 +1,16 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.features.parcels.policy import ParcelStatus
 from app.shared.schema import Identifier
+
+
+class PublicParcelStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: ParcelStatus
+    last_updated_at: datetime
+    destination_city: str
 
 
 class HistoryRead(BaseModel):

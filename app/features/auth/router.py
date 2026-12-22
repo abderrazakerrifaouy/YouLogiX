@@ -9,12 +9,26 @@ from app.features.auth.schema import (
     LoginRequest,
     LoginResponse,
     PasswordChange,
+    RegisterRequest,
     UserRead,
 )
 from app.features.auth.service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 Service = Annotated[AuthService, Depends(get_auth_service)]
+
+
+@router.post(
+    "/register",
+    response_model=UserRead,
+    status_code=201,
+    operation_id="register",
+    responses=errors(409, 422, 500),
+    summary="Inscrire un expéditeur",
+    description="Crée ensemble une nouvelle fiche et son compte expéditeur. Se connecter ensuite via /auth/login.",
+)
+def register(data: RegisterRequest, service: Service) -> UserRead:
+    return service.register(data)
 
 
 @router.post(

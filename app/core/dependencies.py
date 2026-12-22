@@ -44,7 +44,7 @@ bearer = HTTPBearer(
 
 
 def get_auth_service(db: Database) -> AuthService:
-    return AuthService(UserRepository(db))
+    return AuthService(UserRepository(db), SenderRepository(db), DriverRepository(db))
 
 
 def get_token_claims(

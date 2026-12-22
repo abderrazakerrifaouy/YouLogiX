@@ -12,11 +12,14 @@ from app.shared.base_repository import (
 )
 
 
-class ParcelFilters(TypedDict, total=False):
-    parcel_id: int
+class ParcelScope(TypedDict, total=False):
     sender_id: int
-    recipient_id: int
     driver_id: int
+
+
+class ParcelFilters(ParcelScope, total=False):
+    parcel_id: int
+    recipient_id: int
     zone_id: int
     status: str
     priority: str
@@ -78,15 +81,27 @@ class ParcelRepository(EditableRepository[Parcel]):
         return query
 
     def get_by_id(
-        self, entity_id: int, *, include_archived: bool = False
+        self,
+        entity_id: int,
+        *,
+        include_archived: bool = False,
+        **scope: Unpack[ParcelScope],
     ) -> Parcel | None:
-        query = self._query(parcel_id=entity_id, include_archived=include_archived)
+        query = self._query(
+            parcel_id=entity_id, include_archived=include_archived, **scope
+        )
         return self.session.scalar(query)
 
     def lock_by_id(
-        self, parcel_id: int, *, include_archived: bool = False
+        self,
+        parcel_id: int,
+        *,
+        include_archived: bool = False,
+        **scope: Unpack[ParcelScope],
     ) -> Parcel | None:
-        query = self._query(parcel_id=parcel_id, include_archived=include_archived)
+        query = self._query(
+            parcel_id=parcel_id, include_archived=include_archived, **scope
+        )
         return self._lock(query)
 
     def exists(self, parcel_id: int, *, include_archived: bool = False) -> bool:

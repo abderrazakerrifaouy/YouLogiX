@@ -68,15 +68,28 @@ class ParcelPatch(PatchSchema):
     priority: Priority | SkipJsonSchema[None] = None
 
 
-class ParcelRead(ParcelFields):
+class ParcelSummary(ParcelFields):
     id: Identifier
-    sender_id: Identifier
-    recipient_id: Identifier
     priority: Priority
-    driver_id: Identifier | None
     status: ParcelStatus
     created_at: datetime
+
+
+class SenderParcelRead(ParcelSummary):
+    sender_id: Identifier
+    recipient_id: Identifier
+
+
+class DriverParcelRead(ParcelSummary):
+    driver_id: Identifier
+
+
+class ParcelRead(SenderParcelRead):
+    driver_id: Identifier | None
     archived_at: datetime | None = Field(exclude=True)
+
+
+VisibleParcel = ParcelRead | SenderParcelRead | DriverParcelRead
 
 
 class Assignment(InputSchema):
@@ -117,5 +130,5 @@ class ParcelParams(PageParams):
     )
 
 
-class ParcelPage(Page[ParcelRead]):
+class ParcelPage(Page[VisibleParcel]):
     """Colis et total dans le périmètre autorisé."""

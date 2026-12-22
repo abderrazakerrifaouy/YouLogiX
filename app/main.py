@@ -16,6 +16,7 @@ from app.features.notifications.router import router as notifications
 from app.features.parcels.router import router as parcels
 from app.features.recipients.router import router as recipients
 from app.features.senders.router import router as senders
+from app.features.tracking.router import public_router
 from app.features.tracking.router import router as tracking
 from app.features.zones.router import router as zones
 
@@ -30,11 +31,12 @@ configure_logging()
 app = FastAPI(
     lifespan=lifespan,
     title="YouLogiX",
-    version="1.0.0",
+    version="2.0.0",
     description=(
         "Gestion logistique de l’enregistrement d’un colis à sa remise au destinataire. "
         "Les listes sont paginées et les erreurs incluent un identifiant de requête.\n\n"
-        "Health et login sont publics. Exécuter POST /api/v1/auth/login, puis "
+        "Accès public à la santé, l’inscription expéditeur, la connexion, "
+        "la consultation du statut et au chatbot. Exécuter POST /api/v1/auth/login, puis "
         "coller uniquement access_token dans **Authorize**. Un jeton absent ou "
         "invalide produit une erreur 401, un rôle interdit une erreur 403."
     ),
@@ -42,7 +44,7 @@ app = FastAPI(
         {"name": "Health", "description": "Disponibilité du processus API."},
         {
             "name": "Authentication",
-            "description": "Connexion JWT, profil et mot de passe.",
+            "description": "Inscription expéditeur, connexion JWT, profil et mot de passe.",
         },
         {
             "name": "Zones",
@@ -58,7 +60,7 @@ app = FastAPI(
         },
         {
             "name": "Drivers",
-            "description": "Livreurs, véhicules et zones gérés par le gestionnaire.",
+            "description": "Livreurs, comptes, véhicules et zones gérés par le gestionnaire.",
         },
         {
             "name": "Parcels",
@@ -108,6 +110,7 @@ for router in (
     drivers,
     parcels,
     tracking,
+    public_router,
     notifications,
     chatbot,
 ):
