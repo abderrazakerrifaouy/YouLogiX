@@ -14,7 +14,6 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(sa.String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(sa.String(255))
-    # Les lignes historiques « recipient » restent lisibles, hors des rôles JWT.
     role: Mapped[str] = mapped_column(sa.String(9))
     is_active: Mapped[bool] = mapped_column(default=True, server_default=sa.true())
     token_version: Mapped[int] = mapped_column(default=0, server_default=sa.text("0"))

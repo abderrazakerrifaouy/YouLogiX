@@ -13,7 +13,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import LoggingSettings
 
-# Share the ID with the exception handlers, including in sync endpoints.
 _request_state: ContextVar[State | None] = ContextVar(
     "request_state", default=None
 )
@@ -43,7 +42,6 @@ class _RequestFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         state = _request_state.get()
         record.request_id = get_request_id(state) if state else "-"
-        # Objects and tracebacks can contain SQL parameters or user input.
         if not isinstance(record.msg, str):
             record.msg = type(record.msg).__name__
             record.args = ()
@@ -52,7 +50,6 @@ class _RequestFormatter(logging.Formatter):
 
 
 def _keep_server_log(record: logging.LogRecord) -> bool:
-    # Starlette re-raises handled failures to the ASGI server.
     return not (
         record.exc_info
         and str(record.msg).startswith("Exception in ASGI application")
@@ -97,7 +94,6 @@ def configure_logging() -> None:
 
 
 def get_logger(name: str) -> logging.Logger:
-    """Use fixed event messages without request data or exception text."""
     if name != "app" and not name.startswith("app."):
         name = f"app.{name}"
     return logging.getLogger(name)
@@ -160,7 +156,6 @@ class RequestLoggingMiddleware:
         try:
             await self.app(scope, receive, send_with_id)
         except Exception as exc:
-            # The outer server error handler builds the 500 response.
             exception_type = type(exc).__name__
             raise
         finally:

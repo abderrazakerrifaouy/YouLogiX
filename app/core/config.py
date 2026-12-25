@@ -55,5 +55,4 @@ class LLMSettings(BaseSettings):
 
 @lru_cache
 def get_llm_settings() -> LLMSettings:
-    """Charge la configuration du fournisseur de support."""
     return LLMSettings()
